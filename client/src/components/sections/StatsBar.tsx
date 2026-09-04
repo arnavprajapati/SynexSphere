@@ -56,9 +56,9 @@ const StatsBar: React.FC = () => {
   }, []);
 
   return (
-    <section ref={sectionRef} className="bg-gov-blue py-10 md:py-12">
+    <section ref={sectionRef} className="bg-gov-blue py-5 md:py-6">
       <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-0">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0">
           {stats.map((stat, i) => (
             <div
               key={stat.label}
@@ -66,12 +66,12 @@ const StatsBar: React.FC = () => {
                 i < stats.length - 1 ? 'md:border-r md:border-white/20' : ''
               }`}
             >
-              <div className="text-3xl md:text-4xl font-extrabold tracking-tight">
+              <div className="text-2xl md:text-3xl font-extrabold tracking-tight">
                 <span ref={(el) => { numberRefs.current[i] = el; }}>
                   0{stat.suffix || ''}
                 </span>
               </div>
-              <div className="text-sm mt-1 opacity-80">{stat.label}</div>
+              <div className="text-xs md:text-[13px] mt-0.5 opacity-85">{stat.label}</div>
             </div>
           ))}
         </div>

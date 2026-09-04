@@ -1,12 +1,13 @@
 import { Menu, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 
 const navLinks = [
-  { label: 'Home', href: '#' },
-  { label: 'About', href: '#about' },
-  { label: 'How it Works', href: '#how-it-works' },
-  { label: 'Universities', href: '#universities' },
-  { label: 'Dashboard', href: '#dashboard' },
+  { label: 'Home', href: '/#' },
+  { label: 'About', href: '/#about' },
+  { label: 'How it Works', href: '/#how-it-works' },
+  { label: 'Universities', href: '/#universities' },
+  { label: 'Dashboard', href: '/#dashboard' },
 ];
 
 const Navbar = () => {
@@ -22,7 +23,7 @@ const Navbar = () => {
   return (
     <nav className={`sticky top-0 z-50 bg-white border-b border-gray-200/80 transition-all duration-200 ${scrolled ? 'shadow-sm' : ''}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-        <a href="#" className="flex items-center gap-1 select-none">
+        <Link to="/" className="flex items-center gap-1 select-none">
           <img
             src="https://res.cloudinary.com/dzz1wmydl/image/upload/v1788554334/synexsphere_nzhky9.png"
             alt="SYNEXSPHERE"
@@ -42,7 +43,7 @@ const Navbar = () => {
               <span className="block h-px w-3 bg-[#1A3A6B] shrink-0"></span>
             </div>
           </div>
-        </a>
+        </Link>
         <div className="hidden lg:flex items-center gap-7">
           {navLinks.map(link => (
             <a
@@ -56,12 +57,18 @@ const Navbar = () => {
         </div>
 
         <div className="hidden lg:flex items-center gap-3">
-          <button className="px-4 py-1.5 text-sm font-semibold text-gov-blue border border-gov-blue/30 rounded-lg hover:bg-gov-blue hover:text-white transition-colors cursor-pointer">
+          <Link
+            to="/login"
+            className="px-4 py-1.5 text-sm font-semibold text-gov-blue border border-gov-blue/30 rounded-lg hover:bg-gov-blue hover:text-white transition-colors cursor-pointer text-center"
+          >
             Login
-          </button>
-          <button className="px-4 py-1.5 text-sm font-semibold text-white bg-saffron hover:bg-saffron-hover rounded-lg shadow-sm transition-colors cursor-pointer">
+          </Link>
+          <Link
+            to="/signup"
+            className="px-4 py-1.5 text-sm font-semibold text-white bg-saffron hover:bg-saffron-hover rounded-lg shadow-sm transition-colors cursor-pointer text-center"
+          >
             Submit Challenge
-          </button>
+          </Link>
         </div>
 
         <button className="lg:hidden p-2 text-gray-700 cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
@@ -84,12 +91,20 @@ const Navbar = () => {
             ))}
           </div>
           <div className="flex flex-col gap-2 mt-4 pt-3 border-t border-gray-100">
-            <button className="w-full py-2 text-sm font-semibold text-gov-blue border border-gov-blue rounded-lg">
+            <Link
+              to="/login"
+              onClick={() => setIsOpen(false)}
+              className="w-full py-2 text-sm font-semibold text-gov-blue border border-gov-blue rounded-lg text-center"
+            >
               Login
-            </button>
-            <button className="w-full py-2 text-sm font-semibold text-white bg-saffron rounded-lg">
+            </Link>
+            <Link
+              to="/signup"
+              onClick={() => setIsOpen(false)}
+              className="w-full py-2 text-sm font-semibold text-white bg-saffron rounded-lg text-center"
+            >
               Submit Challenge
-            </button>
+            </Link>
           </div>
         </div>
       )}
