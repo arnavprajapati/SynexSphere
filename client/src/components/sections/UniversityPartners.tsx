@@ -1,4 +1,5 @@
 import React from 'react';
+import OptimizedImage from '../common/OptimizedImage';
 
 interface University {
   name: string;
@@ -47,11 +48,11 @@ const UniversityPartners: React.FC = () => {
               key={uni.name}
               className="bg-white rounded-xl border border-gray-200/80 shadow-sm px-5 py-3.5 flex items-center gap-3.5 hover:border-gov-blue/40 transition-colors"
             >
-              <img
+              <OptimizedImage
                 src={uni.logo}
                 alt={uni.name}
-                className="w-8 h-8 object-contain flex-shrink-0"
-                loading="lazy"
+                className="w-8 h-8 object-contain"
+                containerClassName="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-md"
               />
               <span className="font-semibold text-gray-800 text-sm whitespace-nowrap">
                 {uni.name}

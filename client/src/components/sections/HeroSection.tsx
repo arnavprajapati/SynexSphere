@@ -1,21 +1,7 @@
-import { useRef, useEffect } from 'react';
 import { ArrowRight } from 'lucide-react';
+import OptimizedVideo from '../common/OptimizedVideo';
 
 const HeroSection = () => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = 0.75;
-    }
-  }, []);
-
-  const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = 0.75;
-    }
-  };
-
   return (
     <section className="relative w-full bg-white bg-gradient-to-b from-white to-bg-light pt-6 pb-12 md:pt-10 md:pb-16 overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col md:flex-row items-center justify-between gap-8 md:gap-12">
@@ -48,22 +34,11 @@ const HeroSection = () => {
 
         <div className="w-full md:w-[45%] flex justify-center items-center relative z-10">
           <div className="w-full max-w-[400px] md:max-w-[430px] h-[340px] md:h-[420px] rounded-2xl overflow-hidden shadow-2xl bg-white border border-gray-100 flex items-center justify-center">
-            <video
-              ref={videoRef}
-              onLoadedMetadata={handleLoadedMetadata}
-              className="w-full h-full object-cover"
-              autoPlay
-              loop
-              muted
-              playsInline
-              poster=""
-            >
-              <source
-                src="https://res.cloudinary.com/dzz1wmydl/video/upload/v1788599941/SYNEXSPHERE_g8djaw.mp4"
-                type="video/mp4"
-              />
-              Your browser does not support the video tag.
-            </video>
+            <OptimizedVideo
+              src="https://res.cloudinary.com/dzz1wmydl/video/upload/v1788599941/SYNEXSPHERE_g8djaw.mp4"
+              playbackRate={0.75}
+              containerClassName="w-full h-full"
+            />
           </div>
         </div>
       </div>

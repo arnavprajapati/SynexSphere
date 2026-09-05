@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import OptimizedImage from '../common/OptimizedImage';
 
 const roles = [
   {
@@ -122,11 +123,11 @@ const RoleCards: React.FC = () => {
             >
               <div className="p-3.5 pb-0">
                 <div className="w-full h-40 sm:h-44 rounded-xl overflow-hidden shadow-inner bg-gray-100">
-                  <img
+                  <OptimizedImage
                     src={role.image}
                     alt={role.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
+                    containerClassName="w-full h-full"
                   />
                 </div>
               </div>

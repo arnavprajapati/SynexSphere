@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mail, Phone, Twitter, Facebook, Instagram, Youtube } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import OptimizedImage from '../common/OptimizedImage';
 
 const quickLinks = [
   { label: 'Home', href: '/' },
@@ -23,11 +24,12 @@ const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
-            <Link to="/" className="flex items-center gap-1 select-none mb-3">
-              <img
+            <Link to="/" className="inline-flex items-center gap-1 select-none mb-3">
+              <OptimizedImage
                 src="https://res.cloudinary.com/dzz1wmydl/image/upload/v1788554334/synexsphere_nzhky9.png"
                 alt="SYNEXSPHERE"
                 className="h-12 w-auto object-contain"
+                containerClassName="h-12 w-12 flex items-center justify-center shrink-0"
               />
               <div className="flex flex-col justify-center">
                 <span className="font-extrabold tracking-tight leading-tight text-[19px]">
@@ -50,10 +52,10 @@ const Footer: React.FC = () => {
 
           <div>
             <h3 className="font-semibold text-sm text-white mb-4 uppercase tracking-wider">Quick Links</h3>
-            <ul className="flex flex-col space-y-1">
+            <ul className="flex flex-col items-start space-y-1">
               {quickLinks.map((item) => (
                 <li key={item.label}>
-                  <a href={item.href} className="block py-1 text-sm text-gray-400 hover:text-saffron transition">
+                  <a href={item.href} className="inline-block py-1 text-sm text-gray-400 hover:text-saffron transition">
                     {item.label}
                   </a>
                 </li>
@@ -63,10 +65,10 @@ const Footer: React.FC = () => {
 
           <div>
             <h3 className="font-semibold text-sm text-white mb-4 uppercase tracking-wider">For Stakeholders</h3>
-            <ul className="flex flex-col space-y-1">
+            <ul className="flex flex-col items-start space-y-1">
               {stakeholderLinks.map((item) => (
                 <li key={item.label}>
-                  <Link to={item.path} className="block py-1 text-sm text-gray-400 hover:text-saffron transition">
+                  <Link to={item.path} className="inline-block py-1 text-sm text-gray-400 hover:text-saffron transition">
                     {item.label}
                   </Link>
                 </li>
@@ -76,12 +78,12 @@ const Footer: React.FC = () => {
 
           <div>
             <h3 className="font-semibold text-sm text-white mb-4 uppercase tracking-wider">Connect With Us</h3>
-            <div className="flex flex-col space-y-3">
-              <a href="mailto:helpdesk@synexsphere.jharkhand.gov.in" className="flex items-center gap-2 text-xs text-gray-400 hover:text-white transition">
+            <div className="flex flex-col items-start space-y-3">
+              <a href="mailto:helpdesk@synexsphere.jharkhand.gov.in" className="inline-flex items-center gap-2 text-xs text-gray-400 hover:text-white transition">
                 <Mail size={14} className="flex-shrink-0" />
                 <span className="break-all text-[12px] leading-tight">helpdesk@synexsphere.jharkhand.gov.in</span>
               </a>
-              <a href="tel:1800XXXXXXX" className="flex items-center gap-2 text-xs text-gray-400 hover:text-white transition">
+              <a href="tel:1800XXXXXXX" className="inline-flex items-center gap-2 text-xs text-gray-400 hover:text-white transition">
                 <Phone size={14} className="flex-shrink-0" />
                 <span>1800-XXX-XXXX (Toll Free)</span>
               </a>

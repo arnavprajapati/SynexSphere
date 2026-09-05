@@ -1,35 +1,39 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import LandingPage from './pages/LandingPage';
+import PageLoader from './components/common/PageLoader';
 import AuthLayout from './components/auth/AuthLayout';
-import LoginForm from './components/auth/LoginForm';
-import SignupForm from './components/auth/SignupForm';
-import ForgotPasswordForm from './components/auth/ForgotPasswordForm';
 
-// Stakeholder Pages
-import Citizens from './pages/stakeholders/Citizens';
-import Universities from './pages/stakeholders/Universities';
-import Industry from './pages/stakeholders/Industry';
-import Government from './pages/stakeholders/Government';
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LoginForm = lazy(() => import('./components/auth/LoginForm'));
+const SignupForm = lazy(() => import('./components/auth/SignupForm'));
+const ForgotPasswordForm = lazy(() => import('./components/auth/ForgotPasswordForm'));
+
+const Citizens = lazy(() => import('./pages/stakeholders/Citizens'));
+const Universities = lazy(() => import('./pages/stakeholders/Universities'));
+const Industry = lazy(() => import('./pages/stakeholders/Industry'));
+const Government = lazy(() => import('./pages/stakeholders/Government'));
 
 const App = () => {
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
 
-        <Route path="/citizens" element={<Citizens />} />
-        <Route path="/universities" element={<Universities />} />
-        <Route path="/industry" element={<Industry />} />
-        <Route path="/government" element={<Government />} />
-        
-        <Route element={<AuthLayout />}>
-          <Route path="/login" element={<LoginForm />} />
-          <Route path="/signup" element={<SignupForm />} />
-          <Route path="/forgot-password" element={<ForgotPasswordForm />} />
-        </Route>
+          <Route path="/citizens" element={<Citizens />} />
+          <Route path="/universities" element={<Universities />} />
+          <Route path="/industry" element={<Industry />} />
+          <Route path="/government" element={<Government />} />
+          
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<LoginForm />} />
+            <Route path="/signup" element={<SignupForm />} />
+            <Route path="/forgot-password" element={<ForgotPasswordForm />} />
+          </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </Router>
   );
 };
