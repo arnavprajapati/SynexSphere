@@ -1,5 +1,21 @@
 import React from 'react';
 import { Mail, Phone, Twitter, Facebook, Instagram, Youtube } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+const quickLinks = [
+  { label: 'Home', href: '/' },
+  { label: 'About', href: '/#about' },
+  { label: 'Dashboard', href: '/#dashboard' },
+  { label: 'How It Works', href: '/#how-it-works' },
+  { label: 'Contact', href: '/#contact' },
+];
+
+const stakeholderLinks = [
+  { label: 'Citizens', path: '/citizens' },
+  { label: 'Universities', path: '/universities' },
+  { label: 'Industry Partners', path: '/industry' },
+  { label: 'Government Departments', path: '/government' },
+];
 
 const Footer: React.FC = () => {
   return (
@@ -7,31 +23,26 @@ const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
-            <a href="#" className="flex items-center gap-1 
-    select-none mb-3">
+            <Link to="/" className="flex items-center gap-1 select-none mb-3">
               <img
                 src="https://res.cloudinary.com/dzz1wmydl/image/upload/v1788554334/synexsphere_nzhky9.png"
                 alt="SYNEXSPHERE"
                 className="h-12 w-auto object-contain"
               />
               <div className="flex flex-col justify-center">
-                <span className="font-extrabold tracking-tight 
-        leading-tight text-[19px]">
+                <span className="font-extrabold tracking-tight leading-tight text-[19px]">
                   <span className="text-white">SYNEX</span>
                   <span className="text-[#FF6B00]">SPHERE</span>
                 </span>
                 <div className="flex items-center gap-1">
-                  <span className="block h-px w-3 
-          bg-white/50 shrink-0"></span>
-                  <span className="text-[7.6px] text-white/60 
-          font-medium tracking-[0.03em] whitespace-nowrap">
+                  <span className="block h-px w-3 bg-white/50 shrink-0"></span>
+                  <span className="text-[7.6px] text-white/60 font-medium tracking-[0.03em] whitespace-nowrap">
                     Societal Innovation Platform
                   </span>
-                  <span className="block h-px w-3 
-          bg-white/50 shrink-0"></span>
+                  <span className="block h-px w-3 bg-white/50 shrink-0"></span>
                 </div>
               </div>
-            </a>
+            </Link>
             <p className="text-xs text-gray-500 mt-2">
               © 2026 Government of Jharkhand
             </p>
@@ -40,10 +51,10 @@ const Footer: React.FC = () => {
           <div>
             <h3 className="font-semibold text-sm text-white mb-4 uppercase tracking-wider">Quick Links</h3>
             <ul className="flex flex-col space-y-1">
-              {['Home', 'About', 'Dashboard', 'Guidelines', 'Contact'].map((item) => (
-                <li key={item}>
-                  <a href="#" className="block py-1 text-sm text-gray-400 hover:text-saffron transition">
-                    {item}
+              {quickLinks.map((item) => (
+                <li key={item.label}>
+                  <a href={item.href} className="block py-1 text-sm text-gray-400 hover:text-saffron transition">
+                    {item.label}
                   </a>
                 </li>
               ))}
@@ -53,11 +64,11 @@ const Footer: React.FC = () => {
           <div>
             <h3 className="font-semibold text-sm text-white mb-4 uppercase tracking-wider">For Stakeholders</h3>
             <ul className="flex flex-col space-y-1">
-              {['Citizens', 'Universities', 'Industry Partners', 'Government Departments'].map((item) => (
-                <li key={item}>
-                  <a href="#" className="block py-1 text-sm text-gray-400 hover:text-saffron transition">
-                    {item}
-                  </a>
+              {stakeholderLinks.map((item) => (
+                <li key={item.label}>
+                  <Link to={item.path} className="block py-1 text-sm text-gray-400 hover:text-saffron transition">
+                    {item.label}
+                  </Link>
                 </li>
               ))}
             </ul>
