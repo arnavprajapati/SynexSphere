@@ -1,8 +1,9 @@
 {
     "scripts": {
         "client": "cd client && npm run dev",
-        "server": "cd server && npm run dev",
-        "dev": "concurrently \"npm run server\" \"npm run client\""
+        "auth": "cd server/auth-service && npm run dev",
+        "dispatch": "cd server/dispatch-service && npm run dev",
+        "dev": "concurrently \"npm run auth\" \"npm run dispatch\" \"npm run client\""
     },
     "dependencies": {
         "concurrently": "^10.0.5"
