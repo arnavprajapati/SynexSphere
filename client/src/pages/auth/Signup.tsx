@@ -1,0 +1,510 @@
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import Cookies from 'js-cookie';
+import toast from 'react-hot-toast';
+import { ArrowLeft, Mail, ShieldCheck, Users, Loader2, CheckCircle2 } from 'lucide-react';
+import OptimizedVideo from '../../components/common/OptimizedVideo';
+
+// ─── Types ──────────────────────────────────────────────────
+type Step = 'email' | 'otp' | 'role' | 'done';
+type Role = 'citizen' | 'university' | 'industry';
+
+const BASE = import.meta.env.VITE_AUTH_SERVICE_URL as string;
+
+// ─── Color Tokens ───────────────────────────────────────────
+const C = {
+  navy:   '#1e3a5f',
+  orange: '#f5821f',
+  text:   '#374151',
+  muted:  '#9ca3af',
+  border: '#e5e7eb',
+  inputBg:'#f3f4f6',
+} as const;
+
+// ─── Role Options ───────────────────────────────────────────
+const ROLES: { value: Role; label: string; desc: string }[] = [
+  { value: 'citizen',    label: 'Citizen',    desc: 'Report problems & track solutions' },
+  { value: 'university', label: 'University', desc: 'Research & collaborate on challenges' },
+  { value: 'industry',   label: 'Industry',   desc: 'Provide solutions & partnerships' },
+];
+
+// ═══════════════════════════════════════════════════════════
+// Component
+// ═══════════════════════════════════════════════════════════
+const Signup: React.FC = () => {
+  const navigate = useNavigate();
+
+  // ── State Machine ───────────────────────────────────────
+  const [step, setStep] = useState<Step>('email');
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
+  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [token, setToken] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Focus first OTP box when entering OTP step
+  useEffect(() => {
+    if (step === 'otp') {
+      requestAnimationFrame(() => inputRefs.current[0]?.focus());
+    }
+  }, [step]);
+
+  // ── OTP Input Handlers ──────────────────────────────────
+  const handleOtpChange = useCallback(
+    (idx: number, val: string) => {
+      if (!/^\d?$/.test(val)) return;
+      setOtp((prev) => {
+        const next = [...prev];
+        next[idx] = val;
+        return next;
+      });
+      if (val && idx < 5) inputRefs.current[idx + 1]?.focus();
+    },
+    [],
+  );
+
+  const handleOtpKeyDown = useCallback(
+    (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Backspace' && !otp[idx] && idx > 0) {
+        inputRefs.current[idx - 1]?.focus();
+      }
+    },
+    [otp],
+  );
+
+  const handleOtpPaste = useCallback(
+    (e: React.ClipboardEvent<HTMLInputElement>) => {
+      e.preventDefault();
+      const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+      if (!pasted) return;
+      const chars = pasted.split('');
+      setOtp((prev) => {
+        const next = [...prev];
+        chars.forEach((ch, i) => (next[i] = ch));
+        return next;
+      });
+      const focusIdx = Math.min(chars.length, 5);
+      inputRefs.current[focusIdx]?.focus();
+    },
+    [],
+  );
+
+  // ── API Calls ───────────────────────────────────────────
+  const sendOtp = async () => {
+    if (!email.trim()) return;
+    setLoading(true);
+    try {
+      const { data } = await axios.post(`${BASE}/api/v1/login`, { email: email.trim() });
+      toast.success(data.message || 'OTP sent to your email');
+      setStep('otp');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to send OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getRoleDashboard = (role: Role | null) => {
+    switch (role) {
+      case 'university':
+        return '/university/dashboard';
+      case 'industry':
+        return '/industry/dashboard';
+      case 'citizen':
+      default:
+        return '/citizen/dashboard';
+    }
+  };
+
+  const verifyOtp = async () => {
+    const code = otp.join('');
+    if (code.length !== 6) return;
+    setLoading(true);
+    try {
+      const { data } = await axios.post(`${BASE}/api/v1/verify`, {
+        email: email.trim(),
+        otp: code,
+      });
+      const { token: jwt, isNewUser, user } = data;
+      Cookies.set('token', jwt, { expires: 15, path: '/' });
+      setToken(jwt);
+      toast.success(data.message || 'Verified!');
+
+      if (user?.role) {
+        setSelectedRole(user.role as Role);
+        Cookies.set('role', user.role, { expires: 15, path: '/' });
+        setStep('done');
+      } else if (isNewUser || !user?.role) {
+        setStep('role');
+      } else {
+        setStep('done');
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Invalid or expired OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitRole = async () => {
+    if (!selectedRole) return;
+    setLoading(true);
+    try {
+      const { data } = await axios.post(
+        `${BASE}/api/v1/role/set`,
+        { role: selectedRole },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (data.token) {
+        Cookies.set('token', data.token, { expires: 15, path: '/' });
+      }
+      Cookies.set('role', selectedRole, { expires: 15, path: '/' });
+      toast.success(data.message || 'Role registered successfully!');
+      setStep('done');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to set role');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── Resend OTP ──────────────────────────────────────────
+  const resendOtp = async () => {
+    setLoading(true);
+    try {
+      const { data } = await axios.post(`${BASE}/api/v1/login`, { email: email.trim() });
+      toast.success(data.message || 'OTP resent');
+      setOtp(Array(6).fill(''));
+      inputRefs.current[0]?.focus();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to resend OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ═══════════════════════════════════════════════════════
+  // Sub-renders per step
+  // ═══════════════════════════════════════════════════════
+
+  const renderEmail = () => (
+    <>
+      <div className="mb-2">
+        <Mail size={28} color={C.navy} strokeWidth={1.8} />
+      </div>
+      <h1 className="text-[22px] font-bold mb-1" style={{ color: C.navy }}>
+        Welcome to SYNEXSPHERE
+      </h1>
+      <p className="text-sm mb-6" style={{ color: C.muted }}>
+        Enter your email to get started
+      </p>
+
+      <label className="block text-xs font-medium mb-1.5" style={{ color: C.text }}>
+        Email address
+      </label>
+      <input
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && sendOtp()}
+        placeholder="you@example.com"
+        autoFocus
+        className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none transition-all duration-200"
+        style={{
+          backgroundColor: C.inputBg,
+          border: `1px solid ${C.border}`,
+          color: C.text,
+        }}
+        onFocus={(e) => (e.currentTarget.style.borderColor = C.navy)}
+        onBlur={(e) => (e.currentTarget.style.borderColor = C.border)}
+      />
+
+      <button
+        onClick={sendOtp}
+        disabled={loading || !email.trim()}
+        className="w-full mt-4 py-2.5 rounded-lg text-white text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        style={{ backgroundColor: C.navy }}
+        onMouseEnter={(e) => !loading && (e.currentTarget.style.backgroundColor = '#163050')}
+        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = C.navy)}
+      >
+        {loading ? (
+          <Loader2 size={16} className="animate-spin" />
+        ) : (
+          'Send OTP'
+        )}
+      </button>
+
+      <p className="text-xs mt-5 text-center flex items-center justify-center gap-1.5" style={{ color: C.muted }}>
+        <ShieldCheck size={13} className="text-emerald-600" />
+        <span>Passwordless secure access via OTP</span>
+      </p>
+    </>
+  );
+
+  const renderOtp = () => (
+    <>
+      <div className="mb-2">
+        <ShieldCheck size={28} color={C.orange} strokeWidth={1.8} />
+      </div>
+      <h1 className="text-[22px] font-bold mb-1" style={{ color: C.navy }}>
+        Verify your email
+      </h1>
+      <p className="text-sm mb-6" style={{ color: C.muted }}>
+        Enter the 6-digit code sent to{' '}
+        <span className="font-medium" style={{ color: C.text }}>{email}</span>
+      </p>
+
+      {/* OTP Boxes */}
+      <div className="flex gap-2.5 justify-center mb-5">
+        {otp.map((digit, i) => (
+          <input
+            key={i}
+            ref={(el) => { inputRefs.current[i] = el; }}
+            type="text"
+            inputMode="numeric"
+            maxLength={1}
+            value={digit}
+            onChange={(e) => handleOtpChange(i, e.target.value)}
+            onKeyDown={(e) => handleOtpKeyDown(i, e)}
+            onPaste={i === 0 ? handleOtpPaste : undefined}
+            className="w-11 h-12 text-center text-lg font-semibold rounded-lg outline-none transition-all duration-200"
+            style={{
+              backgroundColor: C.inputBg,
+              border: `1.5px solid ${digit ? C.navy : C.border}`,
+              color: C.text,
+            }}
+            onFocus={(e) => (e.currentTarget.style.borderColor = C.navy)}
+            onBlur={(e) => (e.currentTarget.style.borderColor = digit ? C.navy : C.border)}
+          />
+        ))}
+      </div>
+
+      <button
+        onClick={verifyOtp}
+        disabled={loading || otp.join('').length !== 6}
+        className="w-full py-2.5 rounded-lg text-white text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        style={{ backgroundColor: C.navy }}
+        onMouseEnter={(e) => !loading && (e.currentTarget.style.backgroundColor = '#163050')}
+        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = C.navy)}
+      >
+        {loading ? (
+          <Loader2 size={16} className="animate-spin" />
+        ) : (
+          'Verify'
+        )}
+      </button>
+
+      <div className="flex items-center justify-between mt-4">
+        <button
+          onClick={() => { setStep('email'); setOtp(Array(6).fill('')); }}
+          className="text-xs font-medium hover:underline cursor-pointer"
+          style={{ color: C.muted }}
+        >
+          ← Change email
+        </button>
+        <button
+          onClick={resendOtp}
+          disabled={loading}
+          className="text-xs font-medium hover:underline cursor-pointer disabled:opacity-50"
+          style={{ color: C.orange }}
+        >
+          Resend OTP
+        </button>
+      </div>
+    </>
+  );
+
+  const renderRole = () => (
+    <>
+      <div className="mb-2">
+        <Users size={28} color={C.navy} strokeWidth={1.8} />
+      </div>
+      <h1 className="text-[22px] font-bold mb-1" style={{ color: C.navy }}>
+        Choose your role
+      </h1>
+      <p className="text-sm mb-6" style={{ color: C.muted }}>
+        This helps us personalise your experience
+      </p>
+
+      <div className="w-full space-y-3 mb-5">
+        {ROLES.map((r) => {
+          const selected = selectedRole === r.value;
+          return (
+            <button
+              key={r.value}
+              onClick={() => setSelectedRole(r.value)}
+              className="w-full text-left p-3.5 rounded-xl transition-all duration-200 cursor-pointer"
+              style={{
+                border: `1.5px solid ${selected ? C.navy : C.border}`,
+                backgroundColor: selected ? `${C.navy}08` : 'white',
+              }}
+            >
+              <span
+                className="text-sm font-semibold block"
+                style={{ color: selected ? C.navy : C.text }}
+              >
+                {r.label}
+              </span>
+              <span className="text-xs mt-0.5 block" style={{ color: C.muted }}>
+                {r.desc}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        onClick={submitRole}
+        disabled={loading || !selectedRole}
+        className="w-full py-2.5 rounded-lg text-white text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        style={{ backgroundColor: C.navy }}
+        onMouseEnter={(e) => !loading && (e.currentTarget.style.backgroundColor = '#163050')}
+        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = C.navy)}
+      >
+        {loading ? (
+          <Loader2 size={16} className="animate-spin" />
+        ) : (
+          'Continue'
+        )}
+      </button>
+    </>
+  );
+
+  const renderDone = () => {
+    const roleTitle = selectedRole ? selectedRole.toUpperCase() : 'CITIZEN';
+    const targetPath = getRoleDashboard(selectedRole);
+
+    return (
+      <>
+        <div className="mb-3">
+          <CheckCircle2 size={40} color="#16a34a" strokeWidth={1.8} />
+        </div>
+        <h1 className="text-[22px] font-bold mb-1" style={{ color: C.navy }}>
+          You're all set!
+        </h1>
+        <p className="text-sm mb-6" style={{ color: C.muted }}>
+          {selectedRole ? (
+            <>
+              Registered workspace:{' '}
+              <span className="font-bold text-[#1e3a5f] bg-[#1e3a5f]/10 px-2 py-0.5 rounded text-xs">
+                {roleTitle} PORTAL
+              </span>
+            </>
+          ) : (
+            'Welcome to your workspace!'
+          )}
+        </p>
+        <button
+          onClick={() => navigate(targetPath)}
+          className="w-full py-2.5 rounded-lg text-white text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+          style={{ backgroundColor: C.navy }}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#163050')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = C.navy)}
+        >
+          <span>Open {selectedRole ? selectedRole.charAt(0).toUpperCase() + selectedRole.slice(1) : 'Citizen'} Workspace</span>
+          <ArrowLeft size={14} className="rotate-180" />
+        </button>
+      </>
+    );
+  };
+
+  const STEP_RENDER: Record<Step, () => React.ReactNode> = {
+    email: renderEmail,
+    otp:   renderOtp,
+    role:  renderRole,
+    done:  renderDone,
+  };
+
+  // ═══════════════════════════════════════════════════════
+  // Layout
+  // ═══════════════════════════════════════════════════════
+  return (
+    <div className="h-screen max-h-screen w-full flex flex-col lg:flex-row bg-white overflow-hidden">
+      {/* ── Left Panel ─────────────────────────────────── */}
+      <div className="hidden lg:flex items-center justify-center w-full lg:w-[58%] xl:w-[60%] h-screen bg-gradient-to-br from-[#f8fafc] via-[#f1f5f9] to-[#edf2f7] relative overflow-hidden flex-shrink-0 p-8 xl:p-14">
+        <Link
+          to="/"
+          className="absolute top-6 left-6 z-20 flex items-center gap-1.5 text-gray-700 hover:text-[#1e3a5f] bg-white/90 hover:bg-white backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border border-gray-200/80 shadow-md"
+        >
+          <ArrowLeft size={13} />
+          <span>Home</span>
+        </Link>
+
+        <div className="w-full max-w-[560px] aspect-[16/10] bg-white rounded-2xl md:rounded-3xl shadow-xl border border-gray-200/85 overflow-hidden flex items-center justify-center p-3 sm:p-3">
+          <OptimizedVideo
+            src="https://res.cloudinary.com/dzz1wmydl/video/upload/v1788694601/synexsphere-meaning-english_gubv7s.mp4"
+            playbackRate={0.65}
+            containerClassName="w-full h-full flex items-center justify-center rounded-xl overflow-hidden"
+            className="w-full h-full object-contain object-center"
+          />
+        </div>
+
+        <div className="absolute inset-y-0 right-0 w-px bg-gray-200/80 pointer-events-none" />
+      </div>
+
+      {/* ── Right Panel ────────────────────────────────── */}
+      <div className="w-full lg:w-[42%] xl:w-[40%] h-screen overflow-hidden flex flex-col justify-center items-center px-6 py-6 bg-white relative">
+        {/* Mobile Home Link */}
+        <Link
+          to="/"
+          className="lg:hidden absolute top-4 left-4 z-20 flex items-center gap-1 text-xs font-semibold"
+          style={{ color: C.navy }}
+        >
+          <ArrowLeft size={14} />
+          <span>Home</span>
+        </Link>
+
+        {/* Step Progress */}
+        <div className="absolute top-6 right-6 flex gap-1.5">
+          {(['email', 'otp', 'role', 'done'] as Step[]).map((s, i) => {
+            const stepIdx = ['email', 'otp', 'role', 'done'].indexOf(step);
+            const isActive = i <= stepIdx;
+            return (
+              <div
+                key={s}
+                className="h-1 rounded-full transition-all duration-300"
+                style={{
+                  width: isActive ? 24 : 16,
+                  backgroundColor: isActive ? C.navy : C.border,
+                }}
+              />
+            );
+          })}
+        </div>
+
+        {/* Form Content */}
+        <div className="w-full max-w-[420px] flex flex-col items-start">
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-1 select-none mb-8">
+            <img
+              src="https://res.cloudinary.com/dzz1wmydl/image/upload/v1788554334/synexsphere_nzhky9.png"
+              alt="SYNEXSPHERE"
+              className="h-9 w-auto object-contain"
+            />
+            <div className="flex flex-col justify-center">
+              <span className="font-extrabold tracking-tight leading-tight text-[14px]">
+                <span style={{ color: C.navy }}>SYNEX</span>
+                <span style={{ color: C.orange }}>SPHERE</span>
+              </span>
+              <div className="flex items-center gap-1">
+                <span className="block h-px w-2 shrink-0" style={{ backgroundColor: C.navy }} />
+                <span className="text-[5.5px] font-medium tracking-[0.03em] whitespace-nowrap" style={{ color: C.navy }}>
+                  Societal Innovation Platform
+                </span>
+                <span className="block h-px w-2 shrink-0" style={{ backgroundColor: C.navy }} />
+              </div>
+            </div>
+          </Link>
+
+          {STEP_RENDER[step]()}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Signup;
+
