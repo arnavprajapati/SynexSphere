@@ -1,10 +1,10 @@
-import { generateToken } from "../config/generateToken.ts";
-import { publishToQueue } from "../config/rabbitmq.ts";
-import TryCatch from "../config/TryCatch.ts";
-import { redisClient } from "../index.ts";
-import type { AuthenticatedRequest } from "../middleware/isAuth.ts";
-import { User, type UserRole } from "../model/user.ts";
-import { normalizeUsername, validateUsername } from "../config/username.ts";
+import { generateToken } from "../config/generateToken.js";
+import { publishToQueue } from "../config/rabbitmq.js";
+import TryCatch from "../config/TryCatch.js";
+import { redisClient } from "../index.js";
+import type { AuthenticatedRequest } from "../middleware/isAuth.js";
+import { User, type UserRole } from "../model/User.js";
+import { normalizeUsername, validateUsername } from "../config/username.js";
 
 const ALLOWED_ROLES: UserRole[] = ["citizen", "university", "industry"];
 

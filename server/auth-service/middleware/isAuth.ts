@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import type { IUser } from "../model/User.ts";
+import type { IUser } from "../model/User.js";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
 
