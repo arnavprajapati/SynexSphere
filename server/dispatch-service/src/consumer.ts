@@ -28,27 +28,56 @@ export const startSendOtpConsumer = async () => {
         try {
           const { to, subject, body } = JSON.parse(msg.content.toString());
 
-          const transporter = nodemailer.createTransport({
-            host: "smtp.gmail.com",
-            port: 465,
-            secure: true,
-            auth: {
-              user: process.env.USER,
-              pass: process.env.PASSWORD,
-            },
-          });
+          // 1. Cloud Production : Brevo HTTPS REST API
+          if (process.env.BREVO_API_KEY) {
+            const senderEmail = process.env.USER || process.env.GMAIL_USER || "arnavprajapati3101@gmail.com";
+            const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+              method: "POST",
+              headers: {
+                "accept": "application/json",
+                "api-key": process.env.BREVO_API_KEY,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                sender: { name: "SYNEXSPHERE", email: senderEmail },
+                to: [{ email: to }],
+                subject,
+                textContent: body,
+              }),
+            });
 
-          await transporter.sendMail({
-            from: "SYNEXSPHERE",
-            to,
-            subject,
-            text: body,
-          });
+            if (response.ok) {
+              console.log(`OTP mail sent successfully to ${to}`);
+            } else {
+              const errData = await response.text();
+              console.error("Brevo API error:", errData);
+            }
+          }
+          // 2. Local Development: Nodemailer Gmail SMTP
+          else {
+            const transporter = nodemailer.createTransport({
+              host: "smtp.gmail.com",
+              port: 465,
+              secure: true,
+              auth: {
+                user: process.env.USER,
+                pass: process.env.PASSWORD,
+              },
+            });
 
-          console.log(`OTP mail sent to ${to}`);
+            await transporter.sendMail({
+              from: "SYNEXSPHERE",
+              to,
+              subject,
+              text: body,
+            });
+
+            console.log(`OTP mail sent to ${to}`);
+          }
+
           channel.ack(msg);
         } catch (error) {
-          console.log("Failed to send otp", error);
+          console.error("Failed to send otp", error);
         }
       }
     });
