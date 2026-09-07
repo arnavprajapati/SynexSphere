@@ -1,14 +1,14 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Cookies from 'js-cookie';
 import { LogOut, Bell, Send, GraduationCap } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 const UniversityDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const handleLogout = () => {
-    Cookies.remove('token');
-    Cookies.remove('role');
+    logout();
     navigate('/signup');
   };
 
@@ -78,10 +78,13 @@ const UniversityDashboard: React.FC = () => {
             Role Workspace
           </span>
           <h1 className="text-3xl md:text-4xl font-extrabold text-[#1A3A6B] mt-4 tracking-tight">
-            University
+            University Workspace
           </h1>
-          <p className="text-sm text-gray-500 mt-2">
-            Welcome to the University & Higher Education Portal
+          <p className="text-sm text-gray-600 mt-2 font-medium">
+            Welcome, <span className="text-[#1A3A6B] font-semibold">{user?.name || user?.email || 'Academic Partner'}</span>
+          </p>
+          <p className="text-xs text-gray-400 mt-1">
+            {user?.email}
           </p>
         </div>
       </main>

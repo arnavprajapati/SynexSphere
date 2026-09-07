@@ -1,6 +1,7 @@
-import { Menu, X } from 'lucide-react';
+import { Menu, X, LayoutDashboard } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth, getDashboardPath } from '../../context/AuthContext';
 
 const navLinks = [
   { label: 'Home', href: '/#' },
@@ -11,6 +12,7 @@ const navLinks = [
 ];
 
 const Navbar = () => {
+  const { user, isAuth } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -19,6 +21,8 @@ const Navbar = () => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  const dashboardPath = user?.role ? getDashboardPath(user.role) : '/signup';
 
   return (
     <nav className={`sticky top-0 z-50 bg-white border-b border-gray-200/80 transition-all duration-200 ${scrolled ? 'shadow-sm' : ''}`}>
@@ -57,17 +61,28 @@ const Navbar = () => {
         </div>
 
         <div className="hidden lg:flex items-center gap-3">
+          {isAuth && user?.role ? (
+            <Link
+              to={dashboardPath}
+              className="px-4 py-1.5 text-sm font-semibold text-gov-blue border border-gov-blue/40 bg-[#1A3A6B]/5 rounded-lg hover:bg-gov-blue hover:text-white transition-colors cursor-pointer text-center flex items-center gap-1.5"
+            >
+              <LayoutDashboard size={14} />
+              <span>{user.role.charAt(0).toUpperCase() + user.role.slice(1)} Dashboard</span>
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="px-4 py-1.5 text-sm font-semibold text-gov-blue border border-gov-blue/30 rounded-lg hover:bg-gov-blue hover:text-white transition-colors cursor-pointer text-center"
+            >
+              Login
+            </Link>
+          )}
+
           <Link
-            to="/login"
-            className="px-4 py-1.5 text-sm font-semibold text-gov-blue border border-gov-blue/30 rounded-lg hover:bg-gov-blue hover:text-white transition-colors cursor-pointer text-center"
-          >
-            Login
-          </Link>
-          <Link
-            to="/signup"
+            to={isAuth && user?.role ? dashboardPath : '/signup'}
             className="px-4 py-1.5 text-sm font-semibold text-white bg-saffron hover:bg-saffron-hover rounded-lg shadow-sm transition-colors cursor-pointer text-center"
           >
-            Submit Challenge
+            {isAuth ? 'Go to Workspace' : 'Submit Challenge'}
           </Link>
         </div>
 
@@ -91,19 +106,31 @@ const Navbar = () => {
             ))}
           </div>
           <div className="flex flex-col gap-2 mt-4 pt-3 border-t border-gray-100">
+            {isAuth && user?.role ? (
+              <Link
+                to={dashboardPath}
+                onClick={() => setIsOpen(false)}
+                className="w-full py-2 text-sm font-semibold text-gov-blue border border-gov-blue bg-[#1A3A6B]/5 rounded-lg text-center flex items-center justify-center gap-1.5"
+              >
+                <LayoutDashboard size={15} />
+                <span>My Dashboard</span>
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setIsOpen(false)}
+                className="w-full py-2 text-sm font-semibold text-gov-blue border border-gov-blue rounded-lg text-center"
+              >
+                Login
+              </Link>
+            )}
+
             <Link
-              to="/login"
-              onClick={() => setIsOpen(false)}
-              className="w-full py-2 text-sm font-semibold text-gov-blue border border-gov-blue rounded-lg text-center"
-            >
-              Login
-            </Link>
-            <Link
-              to="/signup"
+              to={isAuth && user?.role ? dashboardPath : '/signup'}
               onClick={() => setIsOpen(false)}
               className="w-full py-2 text-sm font-semibold text-white bg-saffron rounded-lg text-center"
             >
-              Submit Challenge
+              {isAuth ? 'Go to Workspace' : 'Submit Challenge'}
             </Link>
           </div>
         </div>

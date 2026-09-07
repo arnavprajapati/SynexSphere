@@ -1,16 +1,13 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import Cookies from 'js-cookie';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Mail, ShieldCheck, Users, Loader2, CheckCircle2 } from 'lucide-react';
 import OptimizedVideo from '../../components/common/OptimizedVideo';
+import { useAuth, type UserRole } from '../../context/AuthContext';
 
 // ─── Types ──────────────────────────────────────────────────
 type Step = 'email' | 'otp' | 'role' | 'done';
-type Role = 'citizen' | 'university' | 'industry';
-
-const BASE = import.meta.env.VITE_AUTH_SERVICE_URL as string;
+type Role = UserRole;
 
 // ─── Color Tokens ───────────────────────────────────────────
 const C = {
@@ -35,12 +32,28 @@ const ROLES: { value: Role; label: string; desc: string }[] = [
 const Signup: React.FC = () => {
   const navigate = useNavigate();
 
+  const {
+    user,
+    isAuth,
+    loading: authLoading,
+    sendOtp: apiSendOtp,
+    verifyOtp: apiVerifyOtp,
+    updateRole: apiUpdateRole,
+    getDashboardPath,
+  } = useAuth();
+
+  // ── Auto-redirect if already logged in ───────────────────
+  useEffect(() => {
+    if (!authLoading && isAuth && user?.role) {
+      navigate(getDashboardPath(user.role), { replace: true });
+    }
+  }, [authLoading, isAuth, user?.role, navigate, getDashboardPath]);
+
   // ── State Machine ───────────────────────────────────────
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
-  const [token, setToken] = useState('');
   const [loading, setLoading] = useState(false);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -61,12 +74,14 @@ const Signup: React.FC = () => {
         next[idx] = val;
         return next;
       });
-      if (val && idx < 5) inputRefs.current[idx + 1]?.focus();
+      if (val && idx < 5) {
+        inputRefs.current[idx + 1]?.focus();
+      }
     },
     [],
   );
 
-  const handleOtpKeyDown = useCallback(
+  const handleKeyDown = useCallback(
     (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Backspace' && !otp[idx] && idx > 0) {
         inputRefs.current[idx - 1]?.focus();
@@ -75,8 +90,8 @@ const Signup: React.FC = () => {
     [otp],
   );
 
-  const handleOtpPaste = useCallback(
-    (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
       e.preventDefault();
       const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
       if (!pasted) return;
@@ -97,25 +112,15 @@ const Signup: React.FC = () => {
     if (!email.trim()) return;
     setLoading(true);
     try {
-      const { data } = await axios.post(`${BASE}/api/v1/login`, { email: email.trim() });
-      toast.success(data.message || 'OTP sent to your email');
-      setStep('otp');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to send OTP');
+      const res = await apiSendOtp(email.trim());
+      if (res.success) {
+        toast.success(res.message);
+        setStep('otp');
+      } else {
+        toast.error(res.message);
+      }
     } finally {
       setLoading(false);
-    }
-  };
-
-  const getRoleDashboard = (role: Role | null) => {
-    switch (role) {
-      case 'university':
-        return '/university/dashboard';
-      case 'industry':
-        return '/industry/dashboard';
-      case 'citizen':
-      default:
-        return '/citizen/dashboard';
     }
   };
 
@@ -124,26 +129,19 @@ const Signup: React.FC = () => {
     if (code.length !== 6) return;
     setLoading(true);
     try {
-      const { data } = await axios.post(`${BASE}/api/v1/verify`, {
-        email: email.trim(),
-        otp: code,
-      });
-      const { token: jwt, isNewUser, user } = data;
-      Cookies.set('token', jwt, { expires: 15, path: '/' });
-      setToken(jwt);
-      toast.success(data.message || 'Verified!');
-
-      if (user?.role) {
-        setSelectedRole(user.role as Role);
-        Cookies.set('role', user.role, { expires: 15, path: '/' });
-        setStep('done');
-      } else if (isNewUser || !user?.role) {
-        setStep('role');
+      const res = await apiVerifyOtp(email.trim(), code);
+      if (res.success && res.data) {
+        toast.success(res.data.message || 'Verified!');
+        const user = res.data.user;
+        if (user?.role) {
+          setSelectedRole(user.role as Role);
+          setStep('done');
+        } else {
+          setStep('role');
+        }
       } else {
-        setStep('done');
+        toast.error(res.error || 'Invalid OTP');
       }
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Invalid or expired OTP');
     } finally {
       setLoading(false);
     }
@@ -153,19 +151,13 @@ const Signup: React.FC = () => {
     if (!selectedRole) return;
     setLoading(true);
     try {
-      const { data } = await axios.post(
-        `${BASE}/api/v1/role/set`,
-        { role: selectedRole },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      if (data.token) {
-        Cookies.set('token', data.token, { expires: 15, path: '/' });
+      const res = await apiUpdateRole(selectedRole);
+      if (res.success) {
+        toast.success(res.message || 'Role registered!');
+        setStep('done');
+      } else {
+        toast.error(res.message || 'Failed to set role');
       }
-      Cookies.set('role', selectedRole, { expires: 15, path: '/' });
-      toast.success(data.message || 'Role registered successfully!');
-      setStep('done');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to set role');
     } finally {
       setLoading(false);
     }
@@ -175,12 +167,14 @@ const Signup: React.FC = () => {
   const resendOtp = async () => {
     setLoading(true);
     try {
-      const { data } = await axios.post(`${BASE}/api/v1/login`, { email: email.trim() });
-      toast.success(data.message || 'OTP resent');
-      setOtp(Array(6).fill(''));
-      inputRefs.current[0]?.focus();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to resend OTP');
+      const res = await apiSendOtp(email.trim());
+      if (res.success) {
+        toast.success('OTP resent to your email');
+        setOtp(Array(6).fill(''));
+        inputRefs.current[0]?.focus();
+      } else {
+        toast.error(res.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -268,8 +262,8 @@ const Signup: React.FC = () => {
             maxLength={1}
             value={digit}
             onChange={(e) => handleOtpChange(i, e.target.value)}
-            onKeyDown={(e) => handleOtpKeyDown(i, e)}
-            onPaste={i === 0 ? handleOtpPaste : undefined}
+            onKeyDown={(e) => handleKeyDown(i, e)}
+            onPaste={i === 0 ? handlePaste : undefined}
             className="w-11 h-12 text-center text-lg font-semibold rounded-lg outline-none transition-all duration-200"
             style={{
               backgroundColor: C.inputBg,
@@ -375,7 +369,7 @@ const Signup: React.FC = () => {
 
   const renderDone = () => {
     const roleTitle = selectedRole ? selectedRole.toUpperCase() : 'CITIZEN';
-    const targetPath = getRoleDashboard(selectedRole);
+    const targetPath = getDashboardPath(selectedRole);
 
     return (
       <>
