@@ -4,13 +4,15 @@ let channel: amql.Channel;
 
 export const connectRabbitMQ = async () => {
   try {
-    const connection = await amql.connect({
-      protocol: "amqp",
-      hostname: process.env.Rabbitmq_Host,
-      port: parseInt(process.env.Rabbitmq_Port || "5672"),
-      username: process.env.Rabbitmq_Username,
-      password: process.env.Rabbitmq_Password,
-    });
+    const connection = await amql.connect(
+      process.env.RABBITMQ_URL || {
+        protocol: "amqp",
+        hostname: process.env.Rabbitmq_Host || "localhost",
+        port: parseInt(process.env.Rabbitmq_Port || "5672"),
+        username: process.env.Rabbitmq_Username,
+        password: process.env.Rabbitmq_Password,
+      }
+    );
 
     channel = await connection.createChannel();
 
