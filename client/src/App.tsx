@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import PageLoader from './components/common/PageLoader';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import SmoothScroll from './components/common/SmoothScroll';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Signup = lazy(() => import('./pages/auth/Signup'));
@@ -21,9 +22,10 @@ const App = () => {
   return (
     <Router>
       <AuthProvider>
-        <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
+        <SmoothScroll>
+          <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
             <Route path="/" element={<LandingPage />} />
 
             {/* Public Stakeholder Info Pages */}
@@ -66,6 +68,7 @@ const App = () => {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
+        </SmoothScroll>
       </AuthProvider>
     </Router>
   );
