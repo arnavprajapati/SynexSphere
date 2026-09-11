@@ -7,8 +7,8 @@ services:
       RABBITMQ_DEFAULT_USER: synexadmin
       RABBITMQ_DEFAULT_PASS: synex123
     ports:
-      - "5772:5672"     
-      - "15672:15672"   
+      - "5672:5672"
+      - "15672:15672"    
 
   redis:
     image: redis:latest

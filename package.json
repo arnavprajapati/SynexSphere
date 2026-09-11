@@ -3,7 +3,8 @@
         "client": "cd client && npm run dev",
         "auth": "cd server/auth-service && npm run dev",
         "dispatch": "cd server/dispatch-service && npm run dev",
-        "dev": "concurrently \"npm run auth\" \"npm run dispatch\" \"npm run client\""
+        "core": "cd server/core-service && npm run dev",
+        "dev": "concurrently \"npm run auth\" \"npm run dispatch\" \"npm run core\" \"npm run client\""
     },
     "dependencies": {
         "concurrently": "^10.0.5"
