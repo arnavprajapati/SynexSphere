@@ -1,0 +1,108 @@
+import mongoose, { Schema, Document } from "mongoose";
+
+export interface IChallenge extends Document {
+  referenceId: string;
+  title: string;
+  category: string;
+  description: string;
+  urgency: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  district: string;
+  block?: string;
+  village?: string;
+  pinCode?: string;
+  images: string[];
+  submittedBy: mongoose.Types.ObjectId;
+  status: "pending" | "validated" | "assigned" | "in-progress" | "resolved";
+  assignedTo?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ChallengeSchema: Schema = new Schema(
+  {
+    referenceId: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+    },
+    title: {
+      type: String,
+      required: [true, "Title is required"],
+      trim: true,
+      maxlength: 150,
+    },
+    category: {
+      type: String,
+      required: [true, "Category is required"],
+      enum: [
+        "Agriculture",
+        "Water",
+        "Healthcare",
+        "Education",
+        "Environment",
+        "Accessibility",
+        "Rural Development",
+        "Urban Infrastructure",
+        "Energy",
+        "Public Services",
+        "Other",
+      ],
+    },
+    description: {
+      type: String,
+      required: [true, "Description is required"],
+    },
+    urgency: {
+      type: String,
+      enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      default: "MEDIUM",
+    },
+    district: {
+      type: String,
+      required: [true, "District is required"],
+    },
+    block: {
+      type: String,
+      default: "",
+    },
+    village: {
+      type: String,
+      default: "",
+    },
+    pinCode: {
+      type: String,
+      default: "",
+    },
+    images: {
+      type: [String],
+      default: [],
+      validate: [
+        (val: string[]) => val.length <= 3,
+        "{PATH} exceeds the limit of 3 images",
+      ],
+    },
+    submittedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: ["pending", "validated", "assigned", "in-progress", "resolved"],
+      default: "pending",
+      index: true,
+    },
+    assignedTo: {
+      type: String,
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+export const Challenge = mongoose.model<IChallenge>("Challenge", ChallengeSchema);
+
