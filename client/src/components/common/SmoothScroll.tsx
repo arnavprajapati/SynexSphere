@@ -11,6 +11,7 @@ export const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
+    // Initialize Lenis smooth scroll
     const lenis = new Lenis({
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -24,6 +25,7 @@ export const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
 
     lenisRef.current = lenis;
 
+    // RAF Loop for 60/120fps silky smooth scrolling
     let rafId: number;
     function raf(time: number) {
       lenis.raf(time);
@@ -38,6 +40,7 @@ export const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
     };
   }, []);
 
+  // Handle route change and hash scroll
   useEffect(() => {
     if (lenisRef.current) {
       if (hash) {
@@ -58,3 +61,4 @@ export const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
 };
 
 export default SmoothScroll;
+
