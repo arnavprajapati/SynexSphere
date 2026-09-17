@@ -8,7 +8,7 @@ const connectDb = async () => {
       return;
     }
     await mongoose.connect(mongoUri, {
-      dbName: "SynexSphere",
+      dbName: "Synexsphere",
     });
     console.log("Core Service connected to MongoDB");
   } catch (error) {
