@@ -11,19 +11,19 @@ type Role = UserRole;
 
 // ─── Color Tokens ───────────────────────────────────────────
 const C = {
-  navy:   '#1e3a5f',
+  navy: '#1e3a5f',
   orange: '#f5821f',
-  text:   '#374151',
-  muted:  '#9ca3af',
+  text: '#374151',
+  muted: '#9ca3af',
   border: '#e5e7eb',
-  inputBg:'#f3f4f6',
+  inputBg: '#f3f4f6',
 } as const;
 
 // ─── Role Options ───────────────────────────────────────────
 const ROLES: { value: Role; label: string; desc: string }[] = [
-  { value: 'citizen',    label: 'Citizen',    desc: 'Report problems & track solutions' },
+  { value: 'citizen', label: 'Citizen', desc: 'Report problems & track solutions' },
   { value: 'university', label: 'University', desc: 'Research & collaborate on challenges' },
-  { value: 'industry',   label: 'Industry',   desc: 'Provide solutions & partnerships' },
+  { value: 'industry', label: 'Industry', desc: 'Provide solutions & partnerships' },
 ];
 
 // ═══════════════════════════════════════════════════════════
@@ -407,9 +407,9 @@ const Signup: React.FC = () => {
 
   const STEP_RENDER: Record<Step, () => React.ReactNode> = {
     email: renderEmail,
-    otp:   renderOtp,
-    role:  renderRole,
-    done:  renderDone,
+    otp: renderOtp,
+    role: renderRole,
+    done: renderDone,
   };
 
   // ═══════════════════════════════════════════════════════
@@ -429,7 +429,7 @@ const Signup: React.FC = () => {
 
         <div className="w-full max-w-[560px] aspect-[16/10] bg-white rounded-2xl md:rounded-3xl shadow-xl border border-gray-200/85 overflow-hidden flex items-center justify-center p-3 sm:p-3">
           <OptimizedVideo
-            src="https://res.cloudinary.com/dzz1wmydl/video/upload/v1788694601/synexsphere-meaning-english_gubv7s.mp4"
+            src="https://res.cloudinary.com/dzz1wmydl/video/upload/v1789714054/synexsphere-meaning-english_kgdgbl.mp4"
             playbackRate={0.65}
             containerClassName="w-full h-full flex items-center justify-center rounded-xl overflow-hidden"
             className="w-full h-full object-contain object-center"
