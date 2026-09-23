@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from "mongoose";
 
-export type UserRole = "citizen" | "university" | "industry";
+export type UserRole = "citizen" | "university" | "industry" | "government";
 
 export interface IUser extends Document {
     name: string;
@@ -8,6 +8,11 @@ export interface IUser extends Document {
     username?: string;
     usernameLower?: string;
     role?: UserRole;
+    institutionName?: string;
+    department?: string;
+    designation?: string;
+    phone?: string;
+    aisheCode?: string;
 }
 
 const schema: Schema<IUser> = new Schema(
@@ -29,7 +34,27 @@ const schema: Schema<IUser> = new Schema(
         },
         role: {
             type: String,
-            enum: ["citizen", "university", "industry"],
+            enum: ["citizen", "university", "industry", "government"],
+        },
+        institutionName: {
+            type: String,
+            default: "",
+        },
+        department: {
+            type: String,
+            default: "",
+        },
+        designation: {
+            type: String,
+            default: "",
+        },
+        phone: {
+            type: String,
+            default: "",
+        },
+        aisheCode: {
+            type: String,
+            default: "",
         },
     },
     {

@@ -12,8 +12,14 @@ export interface IChallenge extends Document {
   pinCode?: string;
   images: string[];
   submittedBy: mongoose.Types.ObjectId;
-  status: "pending" | "validated" | "assigned" | "in-progress" | "resolved";
+  status: "pending" | "validated" | "open_for_bidding" | "assigned" | "in-progress" | "resolved";
   assignedTo?: string;
+  resolutionType?: "GOVERNMENT" | "UNIVERSITY" | "OPEN_FOR_PROPOSALS" | null;
+  assignedDepartment?: string;
+  governmentNotes?: string;
+  isOpenForBidding: boolean;
+  biddingDeadline?: Date;
+  proposalCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -90,13 +96,46 @@ const ChallengeSchema: Schema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "validated", "assigned", "in-progress", "resolved"],
+      enum: [
+        "pending",
+        "validated",
+        "open_for_bidding",
+        "assigned",
+        "in-progress",
+        "resolved",
+      ],
       default: "pending",
       index: true,
     },
     assignedTo: {
       type: String,
       default: null,
+    },
+    resolutionType: {
+      type: String,
+      enum: ["GOVERNMENT", "UNIVERSITY", "OPEN_FOR_PROPOSALS", null],
+      default: null,
+    },
+    assignedDepartment: {
+      type: String,
+      default: null,
+    },
+    governmentNotes: {
+      type: String,
+      default: "",
+    },
+    isOpenForBidding: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    biddingDeadline: {
+      type: Date,
+      default: null,
+    },
+    proposalCount: {
+      type: Number,
+      default: 0,
     },
   },
   {
