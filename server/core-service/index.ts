@@ -3,6 +3,8 @@ import dotenv from "dotenv";
 import cors from "cors";
 import connectDb from "./config/db.js";
 import citizenRoutes from "./citizen/routes/challenge.js";
+import governmentRoutes from "./government/routes/governmentChallenge.js";
+import universityRoutes from "./university/routes/universityProposal.js";
 
 dotenv.config({ override: true });
 
@@ -18,6 +20,8 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/v1/citizen/challenges", citizenRoutes);
+app.use("/api/v1/government/challenges", governmentRoutes);
+app.use("/api/v1/university", universityRoutes);
 
 const port = process.env.PORT || 5002;
 
