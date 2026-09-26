@@ -142,3 +142,31 @@ export const STATUS_STEPS = [
   { key: 'resolved', label: 'Solution Field-Tested & Resolved', order: 5 },
 ] as const;
 
+export const JHARKHAND_DEPARTMENTS = [
+  'Dept. of Drinking Water & Sanitation (DWSD)',
+  'Dept. of Health, Medical Education & Family Welfare',
+  'Dept. of Agriculture, Animal Husbandry & Co-operative',
+  'Dept. of Rural Development & Panchayati Raj',
+  'Dept. of Energy & JREDA (Renewable Energy)',
+  'Dept. of Higher & Technical Education',
+  'Dept. of Forest, Environment & Climate Change',
+  'Road Construction Department (RCD) & PWD',
+  'Dept. of Information Technology & e-Governance',
+  'District Magistrate & Administration Cell',
+] as const;
+
+export const JHARKHAND_UNIVERSITIES = [
+  'BIT Mesra (Birla Institute of Technology)',
+  'NIT Jamshedpur (National Institute of Technology)',
+  'IIT (ISM) Dhanbad',
+  'Ranchi University (RU)',
+  'AIIMS Deoghar',
+  'XLRI Xavier School of Management',
+  'Birsa Agricultural University (BAU Kanke)',
+  'Central University of Jharkhand (CUJ)',
+  'Jharkhand Rai University (JRU)',
+  'Vinoba Bhave University (VBU Hazaribagh)',
+  'Kolhan University Chaibasa',
+] as const;
+
+

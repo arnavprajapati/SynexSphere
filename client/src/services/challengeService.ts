@@ -13,10 +13,15 @@ export interface IChallenge {
   district: string;
   block?: string;
   village?: string;
-  pinCode?: string;
   images?: string[];
-  status: 'pending' | 'validated' | 'assigned' | 'in-progress' | 'resolved';
-  submittedBy?: string;
+  submittedBy?: any;
+  status: 'pending' | 'validated' | 'open_for_bidding' | 'assigned' | 'in-progress' | 'resolved';
+  isOpenForBidding?: boolean;
+  proposalCount?: number;
+  resolutionType?: 'GOVERNMENT' | 'UNIVERSITY' | 'OPEN_FOR_PROPOSALS' | null;
+  assignedDepartment?: string | null;
+  assignedTo?: string | null;
+  governmentNotes?: string | null;
   createdAt: string;
   updatedAt: string;
 }
