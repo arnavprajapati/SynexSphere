@@ -10,7 +10,7 @@ import axios from 'axios';
 import Cookies from 'js-cookie';
 import toast from 'react-hot-toast';
 
-export type UserRole = 'citizen' | 'university' | 'industry';
+export type UserRole = 'citizen' | 'university' | 'industry' | 'government';
 
 export interface User {
   _id: string;
@@ -50,6 +50,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const getDashboardPath = (role?: UserRole | null): string => {
   switch (role) {
+    case 'government':
+      return '/government/dashboard';
     case 'university':
       return '/university/dashboard';
     case 'industry':

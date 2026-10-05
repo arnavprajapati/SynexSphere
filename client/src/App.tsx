@@ -15,6 +15,7 @@ const Industry = lazy(() => import('./pages/stakeholders/Industry'));
 const Government = lazy(() => import('./pages/stakeholders/Government'));
 
 const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'));
+const GovernmentDashboard = lazy(() => import('./pages/government/GovernmentDashboard'));
 const UniversityDashboard = lazy(() => import('./pages/university/UniversityDashboard'));
 const IndustryDashboard = lazy(() => import('./pages/industry/IndustryDashboard'));
 
@@ -40,6 +41,14 @@ const App = () => {
               element={
                 <ProtectedRoute allowedRoles={['citizen']}>
                   <CitizenDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['government']}>
+                  <GovernmentDashboard />
                 </ProtectedRoute>
               }
             />
