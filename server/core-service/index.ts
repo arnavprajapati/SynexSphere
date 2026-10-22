@@ -22,6 +22,7 @@ app.get("/", (req, res) => {
 
 app.use("/api/v1/citizen/challenges", citizenRoutes);
 app.use("/api/v1/government/challenges", governmentRoutes);
+app.use("/api/v1/government", governmentRoutes);
 app.use("/api/v1/university", universityRoutes);
 
 const port = process.env.PORT || 5002;

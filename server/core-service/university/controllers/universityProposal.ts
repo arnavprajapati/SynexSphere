@@ -74,8 +74,8 @@ export const getOpenChallenges = TryCatch(async (req: any, res: Response) => {
 export const submitProposal = TryCatch(async (req: any, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
 
-  if (!user || user.role !== "university") {
-    res.status(403).json({ message: "Only registered universities can submit solution proposals" });
+  if (!user) {
+    res.status(401).json({ message: "Authentication required to submit solution proposals" });
     return;
   }
 

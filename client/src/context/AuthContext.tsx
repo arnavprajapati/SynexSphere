@@ -19,6 +19,11 @@ export interface User {
   username?: string;
   usernameLower?: string;
   role?: UserRole;
+  institutionName?: string;
+  department?: string;
+  designation?: string;
+  phone?: string;
+  aisheCode?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -40,6 +45,7 @@ interface AuthContextType {
   sendOtp: (email: string) => Promise<{ success: boolean; message: string }>;
   verifyOtp: (email: string, otp: string) => Promise<{ success: boolean; data?: VerifyResponse; error?: string }>;
   updateRole: (role: UserRole) => Promise<{ success: boolean; message?: string }>;
+  updateProfile: (profileData: Partial<User>) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   getDashboardPath: (role?: UserRole | null) => string;
 }
@@ -188,6 +194,43 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   // ── Logout ──────────────────────────────────────────────
+  const updateProfile = async (
+    profileData: Partial<User>
+  ): Promise<{ success: boolean; message?: string }> => {
+    const currentToken = token || Cookies.get('token');
+    if (!currentToken) {
+      return { success: false, message: 'Authentication required' };
+    }
+
+    try {
+      const { data } = await axios.post(
+        `${AUTH_BASE}/api/v1/update/user`,
+        profileData,
+        {
+          headers: {
+            Authorization: `Bearer ${currentToken}`,
+          },
+        }
+      );
+
+      if (data.token) {
+        Cookies.set('token', data.token, { expires: 15, path: '/' });
+        setToken(data.token);
+      }
+
+      if (data.user) {
+        setUser(data.user);
+      } else {
+        setUser((prev) => (prev ? { ...prev, ...profileData } : null));
+      }
+
+      return { success: true, message: data.message || 'Institutional profile saved successfully!' };
+    } catch (err: any) {
+      const errorMsg = err?.response?.data?.message || 'Failed to update profile';
+      return { success: false, message: errorMsg };
+    }
+  };
+
   const logout = () => {
     Cookies.remove('token');
     Cookies.remove('role');
@@ -213,6 +256,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         sendOtp,
         verifyOtp,
         updateRole,
+        updateProfile,
         logout,
         getDashboardPath,
       }}

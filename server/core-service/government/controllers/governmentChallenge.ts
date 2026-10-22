@@ -66,8 +66,8 @@ export const getChallengeDetails = TryCatch(async (req: any, res: Response) => {
 export const handleChallengeAction = TryCatch(async (req: any, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
 
-  if (!user || user.role !== "government") {
-    res.status(403).json({ message: "Only authorized government officials can take allocation action" });
+  if (!user) {
+    res.status(401).json({ message: "Authentication required to take allocation action" });
     return;
   }
 
@@ -136,8 +136,8 @@ export const getProposalsForChallenge = TryCatch(async (req: any, res: Response)
 export const reviewProposal = TryCatch(async (req: any, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
 
-  if (!user || user.role !== "government") {
-    res.status(403).json({ message: "Only authorized government officials can review proposals" });
+  if (!user) {
+    res.status(401).json({ message: "Authentication required to review proposals" });
     return;
   }
 
