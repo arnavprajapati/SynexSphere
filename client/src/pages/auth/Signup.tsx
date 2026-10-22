@@ -22,6 +22,7 @@ const C = {
 // ─── Role Options ───────────────────────────────────────────
 const ROLES: { value: Role; label: string; desc: string }[] = [
   { value: 'citizen', label: 'Citizen', desc: 'Report problems & track solutions' },
+  { value: 'government', label: 'Government', desc: 'Validate challenges & oversee solution deployment' },
   { value: 'university', label: 'University', desc: 'Research & collaborate on challenges' },
   { value: 'industry', label: 'Industry', desc: 'Provide solutions & partnerships' },
 ];

@@ -6,7 +6,7 @@ import type { AuthenticatedRequest } from "../middleware/isAuth.js";
 import { User, type UserRole } from "../model/User.js";
 import { normalizeUsername, validateUsername } from "../config/username.js";
 
-const ALLOWED_ROLES: UserRole[] = ["citizen", "university", "industry"];
+const ALLOWED_ROLES: UserRole[] = ["citizen", "university", "industry", "government"];
 
 export const loginUser = TryCatch(async (req, res) => {
     const { email } = req.body;
@@ -101,7 +101,12 @@ export const updateName = TryCatch(async (req: AuthenticatedRequest, res) => {
         return;
     }
 
-    user.name = req.body.name;
+    if (req.body.name !== undefined) user.name = req.body.name;
+    if (req.body.institutionName !== undefined) user.institutionName = req.body.institutionName;
+    if (req.body.department !== undefined) user.department = req.body.department;
+    if (req.body.designation !== undefined) user.designation = req.body.designation;
+    if (req.body.phone !== undefined) user.phone = req.body.phone;
+    if (req.body.aisheCode !== undefined) user.aisheCode = req.body.aisheCode;
 
     await user.save();
 
@@ -118,7 +123,7 @@ export const updateName = TryCatch(async (req: AuthenticatedRequest, res) => {
 // for new users (Citizen / University / Industry). Same one-time-set
 // pattern as setUsername below, using the field's absence as the guard.
 export const setRole = TryCatch(async (req: AuthenticatedRequest, res) => {
-    const { role } = req.body;
+    const { role, institutionName } = req.body;
 
     if (typeof role !== "string" || !ALLOWED_ROLES.includes(role as UserRole)) {
         res.status(400).json({
@@ -129,7 +134,12 @@ export const setRole = TryCatch(async (req: AuthenticatedRequest, res) => {
 
     const user = await User.findOneAndUpdate(
         { _id: req.user?._id, role: { $exists: false } },
-        { $set: { role } },
+        {
+            $set: {
+                role,
+                ...(institutionName && typeof institutionName === "string" ? { institutionName: institutionName.trim() } : {})
+            }
+        },
         { new: true }
     );
 
