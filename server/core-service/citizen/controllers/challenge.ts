@@ -25,7 +25,7 @@ export const createChallenge = TryCatch(async (req: any, res: Response) => {
     } catch (uploadError: any) {
       console.error("Cloudinary upload failed:", uploadError);
       res.status(500).json({
-        message: "Failed to upload images to Cloudinary. Please check configuration or try again.",
+        message: `Failed to upload images to Cloudinary: ${uploadError?.message || "Please check configuration"}`,
       });
       return;
     }
