@@ -5,7 +5,7 @@ export interface IChallenge extends Document {
   title: string;
   category: string;
   description: string;
-  urgency: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  urgency: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "low" | "medium" | "high" | "critical";
   district: string;
   block?: string;
   village?: string;
@@ -42,6 +42,14 @@ const ChallengeSchema: Schema = new Schema(
       type: String,
       required: [true, "Category is required"],
       enum: [
+        "Water & Sanitation",
+        "Healthcare & Medicine",
+        "Agriculture & Rural Economy",
+        "Clean Energy & Power",
+        "Quality Education",
+        "Environment & Waste",
+        "Infrastructure & Roads",
+        "Digital Literacy & Public Services",
         "Agriculture",
         "Water",
         "Healthcare",
@@ -61,8 +69,8 @@ const ChallengeSchema: Schema = new Schema(
     },
     urgency: {
       type: String,
-      enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
-      default: "MEDIUM",
+      enum: ["low", "medium", "high", "critical", "LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      default: "medium",
     },
     district: {
       type: String,
