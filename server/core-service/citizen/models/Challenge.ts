@@ -1,5 +1,17 @@
 import mongoose, { Schema, Document } from "mongoose";
 
+export interface ILinkedCitizenReport {
+  citizenId: mongoose.Types.ObjectId;
+  citizenName?: string;
+  citizenEmail?: string;
+  title: string;
+  description: string;
+  village?: string;
+  block?: string;
+  images: string[];
+  submittedAt: Date;
+}
+
 export interface IChallenge extends Document {
   referenceId: string;
   title: string;
@@ -20,6 +32,10 @@ export interface IChallenge extends Document {
   isOpenForBidding: boolean;
   biddingDeadline?: Date;
   proposalCount: number;
+  isClusterMaster: boolean;
+  duplicateCount: number;
+  linkedReports: ILinkedCitizenReport[];
+  similarityScore?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -145,6 +161,36 @@ const ChallengeSchema: Schema = new Schema(
       type: Number,
       default: 0,
     },
+    // Vector Deduplication Cluster Fields
+    isClusterMaster: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+    duplicateCount: {
+      type: Number,
+      default: 0,
+    },
+    similarityScore: {
+      type: Number,
+      default: 0,
+    },
+    linkedReports: [
+      {
+        citizenId: {
+          type: Schema.Types.ObjectId,
+          ref: "User",
+        },
+        citizenName: { type: String, default: "" },
+        citizenEmail: { type: String, default: "" },
+        title: { type: String, required: true },
+        description: { type: String, required: true },
+        village: { type: String, default: "" },
+        block: { type: String, default: "" },
+        images: [{ type: String }],
+        submittedAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   {
     timestamps: true,

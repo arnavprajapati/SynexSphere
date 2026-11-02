@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { type CreateChallengePayload } from '../../../services/challengeService';
 import {
   JHARKHAND_DISTRICTS,
+  JHARKHAND_LOCATION_DATA,
   PROBLEM_CATEGORIES,
   URGENCY_LEVELS,
 } from '../../../data/jharkhandData';
@@ -152,7 +153,20 @@ export const CitizenSubmitForm: React.FC<CitizenSubmitFormProps> = ({
               </label>
               <select
                 value={formData.district}
-                onChange={(e) => setFormData({ ...formData, district: e.target.value })}
+                onChange={(e) => {
+                  const newDistrict = e.target.value;
+                  const blockMap = JHARKHAND_LOCATION_DATA[newDistrict] || {};
+                  const blocks = Object.keys(blockMap);
+                  const firstBlock = blocks[0] || '';
+                  const villages = blockMap[firstBlock] || [];
+                  const firstVillage = villages[0] || '';
+                  setFormData((prev) => ({
+                    ...prev,
+                    district: newDistrict,
+                    block: firstBlock,
+                    village: firstVillage,
+                  }));
+                }}
                 className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
               >
                 {JHARKHAND_DISTRICTS.map((dist) => (
@@ -165,28 +179,60 @@ export const CitizenSubmitForm: React.FC<CitizenSubmitFormProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                Block / Tehsil
+                Block / Tehsil <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
-                placeholder="e.g. Kanke / Ormanjhi"
-                value={formData.block || ''}
-                onChange={(e) => setFormData({ ...formData, block: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none"
-              />
+              <select
+                value={
+                  formData.block && (JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block]
+                    ? formData.block
+                    : Object.keys(JHARKHAND_LOCATION_DATA[formData.district] || {})[0] || ''
+                }
+                onChange={(e) => {
+                  const newBlock = e.target.value;
+                  const villages = (JHARKHAND_LOCATION_DATA[formData.district] || {})[newBlock] || [];
+                  const firstVillage = villages[0] || '';
+                  setFormData((prev) => ({
+                    ...prev,
+                    block: newBlock,
+                    village: firstVillage,
+                  }));
+                }}
+                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
+              >
+                {Object.keys(JHARKHAND_LOCATION_DATA[formData.district] || {}).map((blk) => (
+                  <option key={blk} value={blk}>
+                    {blk}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                Village / Ward / PIN
+                Village / Ward / PIN <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
-                placeholder="e.g. Sukurhutu, 834006"
-                value={formData.village || ''}
-                onChange={(e) => setFormData({ ...formData, village: e.target.value })}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none"
-              />
+              <select
+                value={
+                  formData.village &&
+                  ((JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || []).includes(formData.village)
+                    ? formData.village
+                    : ((JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || [])[0] || ''
+                }
+                onChange={(e) => {
+                  const newVillage = e.target.value;
+                  setFormData((prev) => ({
+                    ...prev,
+                    village: newVillage,
+                  }));
+                }}
+                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
+              >
+                {((JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || []).map((vil) => (
+                  <option key={vil} value={vil}>
+                    {vil}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>

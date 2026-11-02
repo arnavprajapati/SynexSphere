@@ -149,7 +149,7 @@ export const GovernmentActionModal: React.FC<GovernmentActionModalProps> = ({
             </div>
           ) : (
             <div className="p-3 bg-purple-50 rounded-xl border border-purple-200 text-xs text-purple-900 leading-relaxed">
-              <span className="font-bold block mb-1">📢 Open Call to All Registered Universities</span>
+              <span className="font-bold block mb-1">Open Call to All Registered Universities</span>
               This challenge will be published on the University Portal so all partner institutions (BIT Mesra, NIT Jamshedpur, IIT Dhanbad, etc.) can review the problem and submit competitive technical proposals with MVP roadmap and budget estimations.
             </div>
           )}

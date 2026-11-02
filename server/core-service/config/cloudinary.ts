@@ -16,6 +16,7 @@ export const uploadToCloudinary = (fileBuffer: Buffer): Promise<string> => {
     cloud_name: cloudName,
     api_key: apiKey,
     api_secret: apiSecret,
+    secure: true,
   });
 
   return new Promise((resolve, reject) => {
