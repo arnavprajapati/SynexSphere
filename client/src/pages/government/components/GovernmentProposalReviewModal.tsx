@@ -124,7 +124,7 @@ export const GovernmentProposalReviewModal: React.FC<GovernmentProposalReviewMod
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-md border border-purple-200">
-                      🏛️ {selectedProposal.universityName}
+                      {selectedProposal.universityName}
                     </span>
                     <span
                       className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full ${

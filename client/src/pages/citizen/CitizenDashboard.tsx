@@ -52,8 +52,8 @@ const CitizenDashboard: React.FC = () => {
     description: '',
     urgency: 'high',
     district: JHARKHAND_DISTRICTS[0],
-    block: '',
-    village: '',
+    block: 'Kanke',
+    village: 'Sukurhutu (834006)',
     pinCode: '',
   };
 
@@ -151,7 +151,7 @@ const CitizenDashboard: React.FC = () => {
         `Challenge Submitted! Assigned Reference: ${res.challenge.referenceId}`,
         {
           duration: 5000,
-          icon: '🚀',
+          
         }
       );
 
@@ -174,7 +174,7 @@ const CitizenDashboard: React.FC = () => {
   const handleResetForm = () => {
     setFormData(initialForm);
     setSelectedImages([]);
-    toast('Form cleared', { icon: '🔄' });
+    toast('Form cleared');
   };
 
   // User display info

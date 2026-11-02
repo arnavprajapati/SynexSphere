@@ -1,3 +1,15 @@
+export interface ILinkedCitizenReport {
+  citizenId?: any;
+  citizenName?: string;
+  citizenEmail?: string;
+  title: string;
+  description: string;
+  village?: string;
+  block?: string;
+  images?: string[];
+  submittedAt: string;
+}
+
 export interface IChallenge {
   _id: string;
   referenceId: string;
@@ -18,6 +30,10 @@ export interface IChallenge {
   assignedDepartment?: string | null;
   assignedTo?: string | null;
   governmentNotes?: string | null;
+  isClusterMaster?: boolean;
+  duplicateCount?: number;
+  linkedReports?: ILinkedCitizenReport[];
+  similarityScore?: number;
   createdAt: string;
   updatedAt: string;
 }
