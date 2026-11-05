@@ -1,6 +1,7 @@
 import "dotenv/config";
 import https from "https";
 
+// ─── Simple Local Fallback (no hardcoded dictionaries) ──────────────────────
 // Used ONLY when Pinecone is unreachable. Basic trigram cosine similarity.
 
 export function calculateTrigramCosineSimilarity(textA: string, textB: string): number {
@@ -36,11 +37,18 @@ export function calculateTrigramCosineSimilarity(textA: string, textB: string): 
   return dotProduct / (Math.sqrt(magA) * Math.sqrt(magB));
 }
 
+/**
+ * Local fallback similarity:
+ * Stage 1: District must match (enforced by controller query).
+ * Stage 2: Block & Village proximity bonus (+0.15 for same Block, +0.10 for same Village).
+ */
 export function calculateLocalSimilarity(
   newText: string,
   existingText: string,
   newBlock = "",
-  existingBlock = ""
+  existingBlock = "",
+  newVillage = "",
+  existingVillage = ""
 ): number {
   const trigramScore = calculateTrigramCosineSimilarity(newText, existingText);
 
@@ -56,12 +64,15 @@ export function calculateLocalSimilarity(
   const minSize = Math.min(wordsA.size, wordsB.size);
   const keywordScore = minSize > 0 ? common / minSize : 0;
 
-  let blockBonus = 0;
+  let localityBonus = 0;
   if (newBlock && existingBlock && newBlock.trim().toLowerCase() === existingBlock.trim().toLowerCase()) {
-    blockBonus = 0.15;
+    localityBonus += 0.15; // Same Block/Tehsil bonus
+  }
+  if (newVillage && existingVillage && newVillage.trim().toLowerCase() === existingVillage.trim().toLowerCase()) {
+    localityBonus += 0.10; // Same Village/Ward bonus
   }
 
-  return Math.min(1, trigramScore * 0.5 + keywordScore * 0.5 + blockBonus);
+  return Math.min(1, trigramScore * 0.45 + keywordScore * 0.45 + localityBonus);
 }
 
 // ─── Pinecone Host Helper ────────────────────────────────────────────────────
@@ -75,6 +86,11 @@ function getCleanPineconeHost(): string {
 
 // ─── Pinecone Document Upsert (llama-text-embed-v2 auto-embeds!) ────────────
 
+/**
+ * Upserts a challenge document into Pinecone.
+ * Pinecone's integrated llama-text-embed-v2 automatically generates
+ * multilingual embeddings (English, Hindi, Hinglish, 26 languages).
+ */
 export async function upsertDocumentToPinecone(
   challengeId: string,
   data: {
@@ -83,6 +99,7 @@ export async function upsertDocumentToPinecone(
     district: string;
     category: string;
     block?: string;
+    village?: string;
     referenceId: string;
   }
 ): Promise<boolean> {
@@ -91,7 +108,7 @@ export async function upsertDocumentToPinecone(
 
   if (!pineconeKey || !pineconeHost) return false;
 
-  const chunkText = `${data.title}. ${data.description}. Location: ${data.block || ""} ${data.district}`;
+  const chunkText = `${data.title}. ${data.description}. Location: ${data.village || ""} ${data.block || ""} ${data.district}`;
 
   const postData = JSON.stringify({
     documents: [
@@ -100,6 +117,8 @@ export async function upsertDocumentToPinecone(
         title: data.title || "",
         chunk_text: chunkText,
         district: data.district || "",
+        block: data.block || "",
+        village: data.village || "",
         category: data.category || "",
         referenceId: data.referenceId || "",
       },
@@ -125,10 +144,10 @@ export async function upsertDocumentToPinecone(
         res.on("data", (chunk) => (raw += chunk));
         res.on("end", () => {
           if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-            console.log(`[PINECONE] ✅ Indexed: ${data.referenceId} (${challengeId})`);
+            console.log(`[PINECONE] Indexed challenge document: ${data.referenceId} (${challengeId})`);
             return resolve(true);
           }
-          console.error(`[PINECONE] ❌ Upsert failed ${res.statusCode}:`, raw);
+          console.error(`[PINECONE] Upsert failed with status ${res.statusCode}:`, raw);
           resolve(false);
         });
       }
@@ -147,6 +166,10 @@ export async function upsertDocumentToPinecone(
 
 // ─── Pinecone Multilingual Semantic Search ──────────────────────────────────
 
+/**
+ * Searches Pinecone using llama-text-embed-v2 integrated embeddings.
+ * Matches across English, Hindi, and Hinglish.
+ */
 export async function searchPineconeDocuments(
   queryText: string
 ): Promise<{ matchId: string; score: number }[]> {
@@ -188,9 +211,9 @@ export async function searchPineconeDocuments(
             const data = JSON.parse(raw);
             if (data.matches && data.matches.length > 0) {
               const results = data.matches
-                .filter((m: any) => m._score >= 0.30)
+                .filter((m: any) => m._score >= 0.28)
                 .map((m: any) => ({ matchId: m._id, score: m._score }));
-              console.log(`[PINECONE] 🔍 Found ${results.length} candidates (top score: ${results[0]?.score})`);
+              console.log(`[PINECONE] Candidate matches found: ${results.length} candidates (top score: ${results[0]?.score})`);
               return resolve(results);
             }
             resolve([]);
@@ -212,33 +235,44 @@ export async function searchPineconeDocuments(
   });
 }
 
-// ─── Gemini AI Confirmation (for borderline cases) ──────────────────────────
+// ─── Gemini AI Confirmation (with Location Context) ─────────────────────────
+
+export interface ReportLocationContext {
+  title: string;
+  description: string;
+  district?: string;
+  block?: string;
+  village?: string;
+}
 
 /**
- * Uses Gemini to confirm if two grievances describe the same problem.
- * Called only when Pinecone score is in borderline range (0.30 - 0.50).
+ * Uses Gemini to confirm if two civic grievances describe the same community problem,
+ * taking location (District, Block, Village) into consideration.
  */
 export async function confirmMatchWithGemini(
-  newTitle: string,
-  newDesc: string,
-  existingTitle: string,
-  existingDesc: string
+  newReport: ReportLocationContext,
+  existingReport: ReportLocationContext
 ): Promise<{ isMatch: boolean; confidence: number } | null> {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (!geminiKey) return null;
 
-  const prompt = `You are an AI grievance deduplication engine for Indian government (SIH). Citizens post in English, Hindi, or Hinglish.
-Determine if these two reports describe the SAME community problem.
+  const prompt = `You are an AI civic grievance deduplication engine for the Indian Government .
+Citizens report public infrastructure and civic issues in English, Hindi, or Hinglish.
+Determine whether these two reports from the SAME district describe the EXACT SAME or closely related local community problem (e.g. same contaminated water source, same broken road stretch, same transformer failure, same streetlight outage).
+Note: Citizens may occasionally select different domain categories in the dropdown by mistake (e.g., selecting Healthcare vs Water for waterborne illness, or Clean Energy vs Roads for streetlights). Focus primarily on the core physical problem and impact described in the text.
 
-NEW REPORT:
-Title: ${newTitle}
-Description: ${newDesc}
+NEW CITIZEN REPORT:
+District: ${newReport.district || "N/A"} | Block: ${newReport.block || "N/A"} | Village/Ward: ${newReport.village || "N/A"}
+Title: ${newReport.title}
+Description: ${newReport.description}
 
-EXISTING REPORT:
-Title: ${existingTitle}
-Description: ${existingDesc}
+EXISTING ACTIVE REPORT:
+District: ${existingReport.district || "N/A"} | Block: ${existingReport.block || "N/A"} | Village/Ward: ${existingReport.village || "N/A"}
+Title: ${existingReport.title}
+Description: ${existingReport.description}
 
-Return ONLY valid JSON: {"isMatch": true/false, "confidence": 0.0 to 1.0}`;
+Return ONLY valid JSON:
+{"isMatch": true/false, "confidence": 0.0 to 1.0, "reason": "concise explanation"}`;
 
   const postData = JSON.stringify({
     contents: [{ parts: [{ text: prompt }] }],
@@ -265,7 +299,7 @@ Return ONLY valid JSON: {"isMatch": true/false, "confidence": 0.0 to 1.0}`;
             const data = JSON.parse(raw);
             const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
             const result = JSON.parse(text);
-            console.log(`[GEMINI] AI Match result: isMatch=${result.isMatch}, confidence=${result.confidence}`);
+            console.log(`[GEMINI] Match confirmation: isMatch=${result.isMatch}, confidence=${result.confidence}`);
             return resolve({
               isMatch: !!result.isMatch,
               confidence: Number(result.confidence) || 0,

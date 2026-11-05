@@ -36,67 +36,119 @@ export const createChallenge = TryCatch(async (req: any, res: Response) => {
     }
   }
 
+  // ─── HIERARCHICAL DEDUPLICATION PIPELINE (LOCATION-FIRST) ─────────────────
+  // STAGE 1: Strict Geographic Gate (Same District)
+  // STAGE 2: Locality & Proximity Check (Same Block/Village bonus)
+  // STAGE 3: Multilingual Semantic AI Check (Pinecone + Gemini)
+  // STAGE 4: Clustering Decision & Master Card Update
 
   const newProblemText = `${title || ""} ${description || ""}`;
   let matchedMasterChallenge: any = null;
   let highestSimilarity = 0;
 
-  try {
-    const pineconeMatches = await searchPineconeDocuments(newProblemText);
+  // ── STAGE 1: Check if any active Master Challenges exist in this District ──
+  const activeDistrictCount = await Challenge.countDocuments({
+    district: { $regex: new RegExp(`^${district?.trim()}$`, "i") },
+    isClusterMaster: true,
+    status: { $ne: "resolved" },
+  });
 
-    for (const pm of pineconeMatches) {
-      if (matchedMasterChallenge) break;
+  // If there are existing active challenges in the same district, run AI matching
+  if (activeDistrictCount > 0) {
+    // ── STAGE 2 & 3: Pinecone Multilingual Semantic Search ──
+    try {
+      const pineconeMatches = await searchPineconeDocuments(newProblemText);
 
-      const candidate = await Challenge.findById(pm.matchId);
-      if (!candidate || !candidate.isClusterMaster || candidate.status === "resolved") continue;
+      for (const pm of pineconeMatches) {
+        if (matchedMasterChallenge) break;
 
-      if (candidate.district?.toLowerCase() !== district?.toLowerCase()) continue;
+        const candidate = await Challenge.findById(pm.matchId);
+        if (!candidate || !candidate.isClusterMaster || candidate.status === "resolved") continue;
 
-      if (pm.score >= 0.50) {
-        matchedMasterChallenge = candidate;
-        highestSimilarity = pm.score;
-        console.log(`[DEDUP] ✅ Pinecone high-confidence match: ${candidate.referenceId} (${highestSimilarity})`);
-      }
-      else if (pm.score >= 0.30) {
-        console.log(`[DEDUP] 🤔 Borderline Pinecone score ${pm.score}, asking Gemini AI...`);
-        const geminiResult = await confirmMatchWithGemini(
-          title || "",
-          description || "",
-          candidate.title || "",
-          candidate.description || ""
-        );
+        // 1. Validate district boundary
+        if (candidate.district?.trim().toLowerCase() !== district?.trim().toLowerCase()) continue;
 
-        if (geminiResult && geminiResult.isMatch && geminiResult.confidence >= 0.65) {
+        // 2. Validate block / tehsil boundary
+        if (block && candidate.block && candidate.block.trim().toLowerCase() !== block.trim().toLowerCase()) {
+          continue;
+        }
+
+        // 3. Validate village / ward / PIN boundary
+        if (village && candidate.village && candidate.village.trim().toLowerCase() !== village.trim().toLowerCase()) {
+          continue;
+        }
+
+        // Location verified; evaluate semantic similarity
+        if (pm.score >= 0.40) {
           matchedMasterChallenge = candidate;
           highestSimilarity = pm.score;
-          console.log(`[DEDUP] ✅ Gemini confirmed match: ${candidate.referenceId} (AI confidence: ${geminiResult.confidence})`);
-        } else {
-          console.log(`[DEDUP] ❌ Gemini rejected match for ${candidate.referenceId}`);
+          console.log(
+            `[DEDUP] Pinecone high-confidence match: ${candidate.referenceId} (score: ${highestSimilarity})`
+          );
+        }
+        // Borderline score; request secondary AI verification with location context
+        else if (pm.score >= 0.28) {
+          console.log(`[DEDUP] Evaluating borderline match with Gemini AI: ${pm.score}, consulting Gemini AI with location...`);
+          const geminiResult = await confirmMatchWithGemini(
+            { title: title || "", description: description || "", district, block, village },
+            {
+              title: candidate.title || "",
+              description: candidate.description || "",
+              district: candidate.district,
+              block: candidate.block,
+              village: candidate.village,
+            }
+          );
+
+          if (geminiResult && geminiResult.isMatch && geminiResult.confidence >= 0.65) {
+            matchedMasterChallenge = candidate;
+            highestSimilarity = pm.score;
+            console.log(
+              `[DEDUP] Gemini confirmed match: ${candidate.referenceId} (AI confidence: ${geminiResult.confidence})`
+            );
+          } else {
+            console.log(`[DEDUP] Match rejected by Gemini for ${candidate.referenceId}`);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[DEDUP] Pinecone search error, falling back to local:", err);
+    }
+
+    // ── Local Trigram & Locality Fallback (if Pinecone returned no candidates) ──
+    if (!matchedMasterChallenge) {
+      const candidates = await Challenge.find({
+        district: { $regex: new RegExp(`^${district?.trim()}$`, "i") },
+        isClusterMaster: true,
+        status: { $ne: "resolved" },
+      })
+        .sort({ createdAt: -1 })
+        .limit(20);
+
+      for (const existing of candidates) {
+        // Enforce block and village/ward/PIN matching in fallback
+        if (block && existing.block && existing.block.trim().toLowerCase() !== block.trim().toLowerCase()) continue;
+        if (village && existing.village && existing.village.trim().toLowerCase() !== village.trim().toLowerCase()) continue;
+
+        const existingText = `${existing.title || ""} ${existing.description || ""}`;
+        const score = calculateLocalSimilarity(
+          newProblemText,
+          existingText,
+          block || "",
+          existing.block || "",
+          village || "",
+          existing.village || ""
+        );
+
+        if (score >= 0.48 && score > highestSimilarity) {
+          highestSimilarity = score;
+          matchedMasterChallenge = existing;
         }
       }
     }
-  } catch (err) {
-    console.warn("[DEDUP] Pinecone search error, falling back to local:", err);
   }
 
-  if (!matchedMasterChallenge) {
-    const candidates = await Challenge.find({
-      district, category,
-      isClusterMaster: true,
-      status: { $ne: "resolved" },
-    }).sort({ createdAt: -1 }).limit(20);
-
-    for (const existing of candidates) {
-      const existingText = `${existing.title || ""} ${existing.description || ""}`;
-      const score = calculateLocalSimilarity(newProblemText, existingText, block || "", existing.block || "");
-
-      if (score >= 0.55 && score > highestSimilarity) {
-        highestSimilarity = score;
-        matchedMasterChallenge = existing;
-      }
-    }
-  }
-
+  // ── STAGE 4: Cluster into Master Challenge ──
   if (matchedMasterChallenge) {
     matchedMasterChallenge.duplicateCount = (matchedMasterChallenge.duplicateCount || 0) + 1;
     matchedMasterChallenge.similarityScore = highestSimilarity;
@@ -122,19 +174,27 @@ export const createChallenge = TryCatch(async (req: any, res: Response) => {
     res.status(200).json({
       success: true,
       isClustered: true,
-      message: `Similar issue already active in ${district} (${matchedMasterChallenge.referenceId}). Your report & evidence have been linked to amplify community priority!`,
+      message: `A similar issue is already recorded in ${district} (${matchedMasterChallenge.referenceId}). Your report and evidence have been linked to strengthen community priority!`,
       challenge: matchedMasterChallenge,
       similarityScore: highestSimilarity,
     });
     return;
   }
 
+  // ── Create new Master Challenge ──
   const count = await Challenge.countDocuments();
   const referenceId = `JH-CH-${String(count + 1).padStart(3, "0")}`;
 
   const challenge = await Challenge.create({
-    referenceId, title, category, description, urgency,
-    district, block, village, pinCode,
+    referenceId,
+    title,
+    category,
+    description,
+    urgency,
+    district,
+    block,
+    village,
+    pinCode,
     images: imageUrls,
     submittedBy: user._id,
     isClusterMaster: true,
@@ -142,8 +202,15 @@ export const createChallenge = TryCatch(async (req: any, res: Response) => {
     linkedReports: [],
   });
 
+  // Async non-blocking upsert to Pinecone
   upsertDocumentToPinecone(challenge._id.toString(), {
-    title, description, district, category, block, referenceId,
+    title,
+    description,
+    district,
+    category,
+    block,
+    village,
+    referenceId,
   }).catch((err) => console.error("[PINECONE] Sync failed:", err));
 
   res.status(201).json({ message: "Challenge submitted successfully", challenge });
