@@ -3,6 +3,11 @@ import type { AuthenticatedRequest } from "../../citizen/middleware/isAuth.js";
 import { Challenge } from "../../citizen/models/Challenge.js";
 import { Proposal } from "../models/Proposal.js";
 import TryCatch from "../../config/TryCatch.js";
+import { Team } from "../models/Team.js";
+import { SupportOffer } from "../../industry/models/SupportOffer.js";
+import { createProposal, sanitizeProposalInput } from "../services/proposalService.js";
+import { isGovernmentUser } from "../../middleware/requireRole.js";
+import { PUBLIC_CHALLENGE_FIELDS, escapeRegex, isObjectId, text } from "../../config/validate.js";
 
 /**
  * Fetch all challenges open for University R&D proposals across Jharkhand
@@ -12,12 +17,10 @@ export const getOpenChallenges = TryCatch(async (req: any, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
 
   const query: Record<string, any> = {
-    // Open for bidding or pending/validated state
+    // Only show challenges explicitly published by Government for University R&D
     $or: [
       { isOpenForBidding: true },
       { status: "open_for_bidding" },
-      { status: "pending" },
-      { status: "validated" },
     ],
   };
 
@@ -32,7 +35,7 @@ export const getOpenChallenges = TryCatch(async (req: any, res: Response) => {
   }
 
   if (search && typeof search === "string" && search.trim()) {
-    const s = search.trim();
+    const s = escapeRegex(search.trim().slice(0, 100));
     query.$and = [
       {
         $or: [
@@ -45,7 +48,7 @@ export const getOpenChallenges = TryCatch(async (req: any, res: Response) => {
     ];
   }
 
-  const challenges = await Challenge.find(query).sort({ createdAt: -1 });
+  const challenges = await Challenge.find(query).select(PUBLIC_CHALLENGE_FIELDS).sort({ createdAt: -1 });
 
   // If university user is authenticated, check which challenges they already submitted a bid for
   let myProposalsMap: Record<string, string> = {};
@@ -56,9 +59,18 @@ export const getOpenChallenges = TryCatch(async (req: any, res: Response) => {
     });
   }
 
+  const myTeamsMap: Record<string, string> = {};
+  if (user && user._id) {
+    const teams = await Team.find({ universityId: user._id }).select("challengeId");
+    teams.forEach((t) => {
+      myTeamsMap[t.challengeId.toString()] = String(t._id);
+    });
+  }
+
   const enhancedChallenges = challenges.map((ch) => ({
     ...ch.toObject(),
     myProposalStatus: myProposalsMap[ch._id.toString()] || null,
+    myTeamId: myTeamsMap[ch._id.toString()] || null,
   }));
 
   res.status(200).json({
@@ -69,104 +81,37 @@ export const getOpenChallenges = TryCatch(async (req: any, res: Response) => {
 });
 
 /**
- * Submit a Research & Solution Proposal for a Challenge
+ * Submit a Research & Solution Proposal for a Challenge (university accounts only)
  */
 export const submitProposal = TryCatch(async (req: any, res: Response) => {
-  const user = (req as AuthenticatedRequest).user;
-
-  if (!user) {
-    res.status(401).json({ message: "Authentication required to submit solution proposals" });
-    return;
-  }
-
+  const user = (req as AuthenticatedRequest).user!;
   const { challengeId } = req.params;
-  const {
-    title,
-    executiveSummary,
-    leadResearcher,
-    methodology,
-    mvpPlan,
-    budget,
-    estimatedDuration,
-    expectedImpact,
-    universityName,
-  } = req.body;
 
-  if (!title || !executiveSummary || !methodology || !estimatedDuration || !expectedImpact) {
-    res.status(400).json({ message: "All core proposal fields (Title, Summary, Methodology, Duration, Impact) are required" });
+  if (!isObjectId(challengeId)) {
+    res.status(400).json({ message: "Invalid challenge id" });
     return;
   }
 
-  if (!budget || !budget.totalBudget) {
-    res.status(400).json({ message: "Budget details and total estimated funding are required" });
-    return;
-  }
-
-  const challenge = await Challenge.findById(challengeId);
-  if (!challenge) {
-    res.status(404).json({ message: "Challenge not found" });
-    return;
-  }
-
-  // Check if university already submitted a proposal
-  const existingProposal = await Proposal.findOne({
-    challengeId: challenge._id,
-    universityId: user._id,
-  });
-
-  if (existingProposal) {
-    res.status(400).json({
-      message: "Your university has already submitted a proposal for this challenge. You can review it in 'My Proposals'.",
+  const team = await Team.findOne({ challengeId, universityId: user._id }).select("_id");
+  if (team) {
+    res.status(409).json({
+      message: "Your university has a team on this challenge. Submit the proposal from the team workspace.",
     });
     return;
   }
 
-  const univName = universityName?.trim() || user.name || "Partner University";
-
-  const newProposal = await Proposal.create({
-    challengeId: challenge._id,
+  const proposal = await createProposal({
+    challengeId,
     universityId: user._id,
-    universityName: univName,
-    title: title.trim(),
-    executiveSummary: executiveSummary.trim(),
-    leadResearcher: {
-      name: leadResearcher?.name?.trim() || user.name || "Lead Investigator",
-      designation: leadResearcher?.designation?.trim() || "Professor / R&D Lead",
-      email: leadResearcher?.email?.trim() || user.email || "",
-      phone: leadResearcher?.phone?.trim() || "",
-      department: leadResearcher?.department?.trim() || "Department of Engineering & R&D",
-    },
-    methodology: methodology.trim(),
-    mvpPlan: {
-      techStack: Array.isArray(mvpPlan?.techStack) ? mvpPlan.techStack : [],
-      prototypeDescription: mvpPlan?.prototypeDescription?.trim() || "",
-      milestones: Array.isArray(mvpPlan?.milestones) ? mvpPlan.milestones : [],
-    },
-    budget: {
-      totalBudget: Number(budget.totalBudget) || 0,
-      hardwareCost: Number(budget.hardwareCost) || 0,
-      softwareCost: Number(budget.softwareCost) || 0,
-      fieldTestingCost: Number(budget.fieldTestingCost) || 0,
-      manpowerCost: Number(budget.manpowerCost) || 0,
-      justification: budget.justification?.trim() || "",
-    },
-    estimatedDuration: estimatedDuration.trim(),
-    expectedImpact: expectedImpact.trim(),
-    status: "submitted",
+    universityName: text(user.institutionName, 160) || text(user.name, 160),
+    input: sanitizeProposalInput(req.body),
+    fallbackLead: { name: user.name, email: user.email },
   });
-
-  // Update proposal count and ensure open_for_bidding
-  const count = await Proposal.countDocuments({ challengeId: challenge._id });
-  challenge.proposalCount = count;
-  if (!challenge.isOpenForBidding) {
-    challenge.isOpenForBidding = true;
-  }
-  await challenge.save();
 
   res.status(201).json({
     success: true,
-    message: `Proposal "${newProposal.title}" successfully submitted to Government for review!`,
-    proposal: newProposal,
+    message: `Proposal "${proposal.title}" successfully submitted to Government for review!`,
+    proposal,
   });
 });
 
@@ -182,7 +127,7 @@ export const getMyProposals = TryCatch(async (req: any, res: Response) => {
   }
 
   const proposals = await Proposal.find({ universityId: user._id })
-    .populate("challengeId")
+    .populate("challengeId", PUBLIC_CHALLENGE_FIELDS)
     .sort({ createdAt: -1 });
 
   res.status(200).json({
@@ -193,12 +138,22 @@ export const getMyProposals = TryCatch(async (req: any, res: Response) => {
 });
 
 /**
- * Fetch single proposal details
+ * Fetch single proposal details. Only the owning university and verified
+ * government users may read a proposal.
  */
 export const getProposalDetails = TryCatch(async (req: any, res: Response) => {
-  const proposal = await Proposal.findById(req.params.id).populate("challengeId");
+  const user = (req as AuthenticatedRequest).user!;
 
-  if (!proposal) {
+  if (!isObjectId(req.params.id)) {
+    res.status(400).json({ message: "Invalid proposal id" });
+    return;
+  }
+
+  const proposal = await Proposal.findById(req.params.id).populate("challengeId", PUBLIC_CHALLENGE_FIELDS);
+
+  // Same response for "missing" and "not yours" so ids cannot be probed.
+  const isOwner = user.role === "university" && String(proposal?.universityId) === String(user._id);
+  if (!proposal || !(isOwner || isGovernmentUser(user))) {
     res.status(404).json({ message: "Proposal not found" });
     return;
   }
@@ -209,3 +164,51 @@ export const getProposalDetails = TryCatch(async (req: any, res: Response) => {
   });
 });
 
+/**
+ * Industry support offers received by this university's awarded projects
+ */
+export const getSupportOffers = TryCatch(async (req: any, res: Response) => {
+  const user = (req as AuthenticatedRequest).user!;
+
+  const offers = await SupportOffer.find({ universityId: user._id, status: { $ne: "withdrawn" } })
+    .select("-industryId")
+    .populate("proposalId", "title")
+    .populate("challengeId", "referenceId title")
+    .sort({ createdAt: -1 });
+
+  res.status(200).json({ success: true, count: offers.length, offers });
+});
+
+/**
+ * University accepts or declines an industry support offer
+ */
+export const respondToSupportOffer = TryCatch(async (req: any, res: Response) => {
+  const user = (req as AuthenticatedRequest).user!;
+  const { decision } = req.body ?? {};
+
+  if (!isObjectId(req.params.id)) {
+    res.status(400).json({ message: "Invalid offer id" });
+    return;
+  }
+  if (decision !== "accepted" && decision !== "declined") {
+    res.status(400).json({ message: "Decision must be 'accepted' or 'declined'" });
+    return;
+  }
+
+  const offer = await SupportOffer.findOneAndUpdate(
+    { _id: req.params.id, universityId: user._id, status: "offered" },
+    { $set: { status: decision, universityResponse: text(req.body?.note, 1000), respondedAt: new Date() } },
+    { new: true }
+  ).select("-industryId");
+
+  if (!offer) {
+    res.status(404).json({ message: "Pending offer not found" });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: decision === "accepted" ? `Support from ${offer.companyName} accepted` : "Offer declined",
+    offer,
+  });
+});
