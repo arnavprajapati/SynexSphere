@@ -1,10 +1,12 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
+export type UserRole = "citizen" | "university" | "industry" | "government" | "faculty" | "student";
+
 export interface AuthenticatedRequest extends Request {
   user?: {
     _id: string;
-    role: "citizen" | "university" | "industry";
+    role: UserRole;
     [key: string]: any;
   };
 }

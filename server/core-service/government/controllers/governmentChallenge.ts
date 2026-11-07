@@ -3,6 +3,9 @@ import type { AuthenticatedRequest } from "../../citizen/middleware/isAuth.js";
 import { Challenge } from "../../citizen/models/Challenge.js";
 import { Proposal } from "../../university/models/Proposal.js";
 import TryCatch from "../../config/TryCatch.js";
+import { Team } from "../../university/models/Team.js";
+import { SupportOffer } from "../../industry/models/SupportOffer.js";
+import { isObjectId, text } from "../../config/validate.js";
 
 /**
  * Fetch all challenges reported by citizens across Jharkhand
@@ -120,7 +123,7 @@ export const handleChallengeAction = TryCatch(async (req: any, res: Response) =>
  * Fetch all university proposals submitted for a specific challenge
  */
 export const getProposalsForChallenge = TryCatch(async (req: any, res: Response) => {
-  const { id } = req.params;
+  const id = req.params.challengeId ?? req.params.id;
   const proposals = await Proposal.find({ challengeId: id }).sort({ createdAt: -1 });
 
   res.status(200).json({
@@ -149,9 +152,19 @@ export const reviewProposal = TryCatch(async (req: any, res: Response) => {
     return;
   }
 
+  if (!isObjectId(proposalId)) {
+    res.status(400).json({ message: "Invalid proposal id" });
+    return;
+  }
+
   const proposal = await Proposal.findById(proposalId);
   if (!proposal) {
     res.status(404).json({ message: "Proposal not found" });
+    return;
+  }
+
+  if (proposal.status === "accepted" || proposal.status === "rejected") {
+    res.status(409).json({ message: "This proposal has already been reviewed" });
     return;
   }
 
@@ -161,8 +174,13 @@ export const reviewProposal = TryCatch(async (req: any, res: Response) => {
     return;
   }
 
+  if (decision === "accepted" && (!challenge.isOpenForBidding || challenge.status !== "open_for_bidding")) {
+    res.status(409).json({ message: "This challenge is no longer open for proposals" });
+    return;
+  }
+
   proposal.status = decision;
-  proposal.governmentFeedback = feedback?.trim() || (decision === "accepted" ? "Proposal approved for R&D grant." : "Proposal not selected at this time.");
+  proposal.governmentFeedback = text(feedback, 2000) || (decision === "accepted" ? "Proposal approved for R&D grant." : "Proposal not selected at this time.");
   proposal.reviewedBy = user._id as any;
   proposal.reviewedAt = new Date();
   await proposal.save();
@@ -187,6 +205,15 @@ export const reviewProposal = TryCatch(async (req: any, res: Response) => {
         },
       }
     );
+
+    // Keep team workspaces in step with the decision.
+    await Team.updateOne({ proposalId: proposal._id }, { $set: { status: "active" } });
+    await Team.updateMany(
+      { challengeId: challenge._id, proposalId: { $ne: proposal._id }, status: { $in: ["forming", "proposal_submitted"] } },
+      { $set: { status: "not_selected" } }
+    );
+  } else {
+    await Team.updateOne({ proposalId: proposal._id }, { $set: { status: "not_selected" } });
   }
 
   res.status(200).json({
@@ -199,3 +226,25 @@ export const reviewProposal = TryCatch(async (req: any, res: Response) => {
   });
 });
 
+
+/**
+ * Read-only view of what happens after selection: team roster, prototype and
+ * testing progress, and industry support offers for a proposal.
+ */
+export const getProposalCollaboration = TryCatch(async (req: any, res: Response) => {
+  const { proposalId } = req.params;
+
+  if (!isObjectId(proposalId)) {
+    res.status(400).json({ message: "Invalid proposal id" });
+    return;
+  }
+
+  const [team, offers] = await Promise.all([
+    Team.findOne({ proposalId }).select("name members status stage progressUpdates supportNeeds universityName"),
+    SupportOffer.find({ proposalId, status: { $ne: "withdrawn" } })
+      .select("companyName supportTypes fundingAmount description status universityResponse createdAt respondedAt")
+      .sort({ createdAt: -1 }),
+  ]);
+
+  res.status(200).json({ success: true, team, offers });
+});
