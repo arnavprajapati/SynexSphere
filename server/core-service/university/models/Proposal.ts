@@ -27,6 +27,7 @@ export interface IProposal extends Document {
   challengeId: mongoose.Types.ObjectId;
   universityId: mongoose.Types.ObjectId;
   universityName: string;
+  teamId?: mongoose.Types.ObjectId | null;
   title: string;
   executiveSummary: string;
   leadResearcher: ILeadResearcher;
@@ -65,6 +66,11 @@ const ProposalSchema: Schema = new Schema(
       type: String,
       required: true,
       trim: true,
+    },
+    teamId: {
+      type: Schema.Types.ObjectId,
+      ref: "Team",
+      default: null,
     },
     title: {
       type: String,
