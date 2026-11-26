@@ -10,7 +10,7 @@ import axios from 'axios';
 import Cookies from 'js-cookie';
 import toast from 'react-hot-toast';
 
-export type UserRole = 'citizen' | 'university' | 'industry' | 'government';
+export type UserRole = 'citizen' | 'university' | 'industry' | 'government' | 'faculty' | 'student';
 
 export interface User {
   _id: string;
@@ -44,7 +44,7 @@ interface AuthContextType {
   fetchUser: () => Promise<User | null>;
   sendOtp: (email: string) => Promise<{ success: boolean; message: string }>;
   verifyOtp: (email: string, otp: string) => Promise<{ success: boolean; data?: VerifyResponse; error?: string }>;
-  updateRole: (role: UserRole) => Promise<{ success: boolean; message?: string }>;
+  updateRole: (role: UserRole, registrationData?: Record<string, unknown>) => Promise<{ success: boolean; message?: string }>;
   updateProfile: (profileData: Partial<User>) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   getDashboardPath: (role?: UserRole | null) => string;
@@ -62,6 +62,9 @@ export const getDashboardPath = (role?: UserRole | null): string => {
       return '/university/dashboard';
     case 'industry':
       return '/industry/dashboard';
+    case 'faculty':
+    case 'student':
+      return '/team/dashboard';
     case 'citizen':
       return '/citizen/dashboard';
     default:
@@ -157,7 +160,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   // ── Set User Role (/api/v1/role/set) ───────────────────
-  const updateRole = async (role: UserRole) => {
+  const updateRole = async (role: UserRole, registrationData?: Record<string, unknown>) => {
     const currentToken = token || Cookies.get('token');
     if (!currentToken) {
       return { success: false, message: 'Please login first' };
@@ -166,7 +169,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       const { data } = await axios.post(
         `${AUTH_BASE}/api/v1/role/set`,
-        { role },
+        { role, ...registrationData },
         {
           headers: {
             Authorization: `Bearer ${currentToken}`,
