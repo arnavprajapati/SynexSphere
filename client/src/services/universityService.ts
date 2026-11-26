@@ -71,6 +71,7 @@ export interface IOpenChallenge extends IChallenge {
   isOpenForBidding?: boolean;
   proposalCount?: number;
   myProposalStatus?: 'submitted' | 'under_review' | 'accepted' | 'rejected' | null;
+  myTeamId?: string | null;
 }
 
 export const universityService = {
