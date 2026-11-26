@@ -1,12 +1,14 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Mail, ShieldCheck, Users, Loader2, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Mail, ShieldCheck, Users, Loader2, CheckCircle2, ChevronDown, Check } from 'lucide-react';
 import OptimizedVideo from '../../components/common/OptimizedVideo';
 import { useAuth, type UserRole } from '../../context/AuthContext';
+import UniversityRegistrationForm from './UniversityRegistrationForm';
+import IndustryRegistrationForm from './IndustryRegistrationForm';
 
 // ─── Types ──────────────────────────────────────────────────
-type Step = 'email' | 'otp' | 'role' | 'done';
+type Step = 'email' | 'otp' | 'role' | 'registration_form' | 'done';
 type Role = UserRole;
 
 // ─── Color Tokens ───────────────────────────────────────────
@@ -22,10 +24,15 @@ const C = {
 // ─── Role Options ───────────────────────────────────────────
 const ROLES: { value: Role; label: string; desc: string }[] = [
   { value: 'citizen', label: 'Citizen', desc: 'Report problems & track solutions' },
-  { value: 'government', label: 'Government', desc: 'Validate challenges & oversee solution deployment' },
-  { value: 'university', label: 'University', desc: 'Research & collaborate on challenges' },
-  { value: 'industry', label: 'Industry', desc: 'Provide solutions & partnerships' },
+  { value: 'government', label: 'Government', desc: 'Authorised officials only: validate challenges & oversee deployment' },
+  { value: 'university', label: 'University', desc: 'Accept challenges & form research teams' },
+  { value: 'faculty', label: 'Faculty', desc: 'Mentor a team and submit solution proposals' },
+  { value: 'student', label: 'Student', desc: 'Research, design and prototype with your team' },
+  { value: 'industry', label: 'Industry / Startup', desc: 'Optionally support awarded projects' },
 ];
+
+// ─── Step order for progress bar ────────────────────────────
+const STEP_ORDER: Step[] = ['email', 'otp', 'role', 'registration_form', 'done'];
 
 // ═══════════════════════════════════════════════════════════
 // Component
@@ -55,9 +62,22 @@ const Signup: React.FC = () => {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  // Close role dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setRoleDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Focus first OTP box when entering OTP step
   useEffect(() => {
@@ -133,9 +153,9 @@ const Signup: React.FC = () => {
       const res = await apiVerifyOtp(email.trim(), code);
       if (res.success && res.data) {
         toast.success(res.data.message || 'Verified!');
-        const user = res.data.user;
-        if (user?.role) {
-          setSelectedRole(user.role as Role);
+        const verifiedUser = res.data.user;
+        if (verifiedUser?.role) {
+          setSelectedRole(verifiedUser.role as Role);
           setStep('done');
         } else {
           setStep('role');
@@ -148,8 +168,17 @@ const Signup: React.FC = () => {
     }
   };
 
+  // Called after role card is selected — decides whether to show a form or submit directly
   const submitRole = async () => {
     if (!selectedRole) return;
+
+    // University and Industry need a full registration form
+    if (selectedRole === 'university' || selectedRole === 'industry') {
+      setStep('registration_form');
+      return;
+    }
+
+    // Citizen, Faculty, Student, Government → submit directly (backend validates gov email)
     setLoading(true);
     try {
       const res = await apiUpdateRole(selectedRole);
@@ -158,6 +187,24 @@ const Signup: React.FC = () => {
         setStep('done');
       } else {
         toast.error(res.message || 'Failed to set role');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Called from University/Industry forms after user fills & submits them
+  const submitWithFormData = async (data: Record<string, unknown>) => {
+    if (!selectedRole) return;
+    setLoading(true);
+    try {
+      const res = await apiUpdateRole(selectedRole, data);
+      if (res.success) {
+        const label = selectedRole === 'university' ? 'Institution registered!' : 'Organisation registered!';
+        toast.success(res.message || label);
+        setStep('done');
+      } else {
+        toast.error(res.message || 'Registration failed. Please check your details.');
       }
     } finally {
       setLoading(false);
@@ -324,32 +371,72 @@ const Signup: React.FC = () => {
         This helps us personalise your experience
       </p>
 
-      <div className="w-full space-y-3 mb-5">
-        {ROLES.map((r) => {
-          const selected = selectedRole === r.value;
-          return (
-            <button
-              key={r.value}
-              onClick={() => setSelectedRole(r.value)}
-              className="w-full text-left p-3.5 rounded-xl transition-all duration-200 cursor-pointer"
-              style={{
-                border: `1.5px solid ${selected ? C.navy : C.border}`,
-                backgroundColor: selected ? `${C.navy}08` : 'white',
-              }}
-            >
-              <span
-                className="text-sm font-semibold block"
-                style={{ color: selected ? C.navy : C.text }}
-              >
-                {r.label}
-              </span>
-              <span className="text-xs mt-0.5 block" style={{ color: C.muted }}>
-                {r.desc}
-              </span>
-            </button>
-          );
-        })}
+      <label className="block text-xs font-medium mb-1.5" style={{ color: C.text }}>
+        Role
+      </label>
+      <div className="relative w-full mb-2" ref={dropdownRef}>
+        <button
+          type="button"
+          onClick={() => setRoleDropdownOpen((prev) => !prev)}
+          className="w-full px-3.5 py-2.5 rounded-xl text-sm flex items-center justify-between transition-all duration-150 cursor-pointer outline-none"
+          style={{
+            backgroundColor: C.inputBg,
+            border: `1.5px solid ${roleDropdownOpen || selectedRole ? C.navy : C.border}`,
+            color: selectedRole ? C.text : C.muted,
+          }}
+        >
+          <span className={selectedRole ? 'font-medium' : ''}>
+            {selectedRole ? ROLES.find((r) => r.value === selectedRole)?.label : 'Select your role...'}
+          </span>
+          <ChevronDown
+            size={16}
+            className={`transition-transform duration-200 ${roleDropdownOpen ? 'rotate-180' : ''}`}
+            style={{ color: roleDropdownOpen || selectedRole ? C.navy : C.muted }}
+          />
+        </button>
+
+        {roleDropdownOpen && (
+          <div
+            data-lenis-prevent
+            onWheel={(e) => e.stopPropagation()}
+            className="absolute left-0 right-0 mt-1.5 bg-white rounded-xl shadow-xl z-30 py-1.5 max-h-64 overflow-y-auto overscroll-contain"
+            style={{ border: `1px solid ${C.border}` }}
+          >
+            {ROLES.map((r) => {
+              const isSelected = selectedRole === r.value;
+              return (
+                <button
+                  key={r.value}
+                  type="button"
+                  onClick={() => {
+                    setSelectedRole(r.value);
+                    setRoleDropdownOpen(false);
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors duration-100 cursor-pointer hover:bg-slate-50"
+                  style={{
+                    backgroundColor: isSelected ? `${C.navy}0d` : undefined,
+                  }}
+                >
+                  <span
+                    className="text-sm font-medium"
+                    style={{ color: isSelected ? C.navy : C.text }}
+                  >
+                    {r.label}
+                  </span>
+                  {isSelected && <Check size={15} style={{ color: C.navy }} strokeWidth={2.4} />}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
+      {selectedRole ? (
+        <p className="text-xs mb-5" style={{ color: C.muted }}>
+          {ROLES.find((r) => r.value === selectedRole)?.desc}
+        </p>
+      ) : (
+        <div className="mb-5" />
+      )}
 
       <button
         onClick={submitRole}
@@ -367,6 +454,30 @@ const Signup: React.FC = () => {
       </button>
     </>
   );
+
+  const renderRegistrationForm = () => {
+    if (selectedRole === 'university') {
+      return (
+        <UniversityRegistrationForm
+          email={email}
+          loading={loading}
+          onSubmit={submitWithFormData}
+          onBack={() => setStep('role')}
+        />
+      );
+    }
+    if (selectedRole === 'industry') {
+      return (
+        <IndustryRegistrationForm
+          email={email}
+          loading={loading}
+          onSubmit={submitWithFormData}
+          onBack={() => setStep('role')}
+        />
+      );
+    }
+    return null;
+  };
 
   const renderDone = () => {
     const roleTitle = selectedRole ? selectedRole.toUpperCase() : 'CITIZEN';
@@ -410,6 +521,7 @@ const Signup: React.FC = () => {
     email: renderEmail,
     otp: renderOtp,
     role: renderRole,
+    registration_form: renderRegistrationForm,
     done: renderDone,
   };
 
@@ -441,7 +553,7 @@ const Signup: React.FC = () => {
       </div>
 
       {/* ── Right Panel ────────────────────────────────── */}
-      <div className="w-full lg:w-[42%] xl:w-[40%] h-screen overflow-hidden flex flex-col justify-center items-center px-6 py-6 bg-white relative">
+      <div className="w-full lg:w-[42%] xl:w-[40%] h-screen overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] flex flex-col justify-start items-center px-6 py-6 bg-white relative">
         {/* Mobile Home Link */}
         <Link
           to="/"
@@ -452,10 +564,10 @@ const Signup: React.FC = () => {
           <span>Home</span>
         </Link>
 
-        {/* Step Progress */}
+        {/* Step Progress — 5 dots */}
         <div className="absolute top-6 right-6 flex gap-1.5">
-          {(['email', 'otp', 'role', 'done'] as Step[]).map((s, i) => {
-            const stepIdx = ['email', 'otp', 'role', 'done'].indexOf(step);
+          {STEP_ORDER.map((s, i) => {
+            const stepIdx = STEP_ORDER.indexOf(step);
             const isActive = i <= stepIdx;
             return (
               <div
@@ -471,7 +583,7 @@ const Signup: React.FC = () => {
         </div>
 
         {/* Form Content */}
-        <div className="w-full max-w-[420px] flex flex-col items-start">
+        <div className="w-full max-w-[420px] flex flex-col items-start mt-16 pb-8">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-1 select-none mb-8">
             <img
@@ -502,4 +614,3 @@ const Signup: React.FC = () => {
 };
 
 export default Signup;
-
