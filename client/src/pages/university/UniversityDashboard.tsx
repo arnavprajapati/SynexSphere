@@ -9,6 +9,7 @@ import {
   FileText,
   AlertTriangle,
   Settings,
+  Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
@@ -22,13 +23,22 @@ import { UniversityMetrics } from './components/UniversityMetrics';
 import { UniversityChallengeCard } from './components/UniversityChallengeCard';
 import { UniversityProfileModal } from './components/UniversityProfileModal';
 import { UniversityEvidenceModal } from './components/UniversityEvidenceModal';
+import { TeamFormationModal } from './components/TeamFormationModal';
+import { TeamWorkspace } from '../../components/portal/TeamWorkspace';
+import CustomSelect from '../../components/common/CustomSelect';
+import { teamService } from '../../services/teamService';
+import { TEAM_STATUS_META, type SupportOffer, type Team } from '../../types/collaboration';
 
 export const UniversityDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout, updateProfile } = useAuth();
 
   // Tab state
-  const [activeTab, setActiveTab] = useState<'open_challenges' | 'my_proposals'>('open_challenges');
+  const [activeTab, setActiveTab] = useState<'open_challenges' | 'teams' | 'my_proposals'>('open_challenges');
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [pendingOffers, setPendingOffers] = useState<SupportOffer[]>([]);
+  const [openTeamId, setOpenTeamId] = useState<string | null>(null);
+  const [teamChallenge, setTeamChallenge] = useState<IOpenChallenge | null>(null);
 
   // Challenges & Proposals state
   const [challenges, setChallenges] = useState<IOpenChallenge[]>([]);
@@ -77,10 +87,15 @@ export const UniversityDashboard: React.FC = () => {
       if (!isSilent) setLoading(true);
       else setRefreshing(true);
 
-      const [challengesData, proposalsData] = await Promise.all([
+      const [challengesData, proposalsData, teamsData, offersData] = await Promise.all([
         universityService.getOpenChallenges(),
         universityService.getMyProposals().catch(() => []),
+        teamService.getMyTeams().catch(() => []),
+        teamService.getUniversityOffers().catch(() => []),
       ]);
+
+      setTeams(teamsData || []);
+      setPendingOffers((offersData || []).filter((offer) => offer.status === 'offered'));
 
       setChallenges(challengesData || []);
       setMyProposals(proposalsData || []);
@@ -141,10 +156,12 @@ export const UniversityDashboard: React.FC = () => {
       return;
     }
 
-    toast.success(
-      `Open Call Active for ${challenge.referenceId}: Technical proposal submission gateway open for ${user.institutionName}!`,
-      { duration: 4000, icon: '🏛️' }
-    );
+    setTeamChallenge(challenge);
+  };
+
+  const openTeam = (teamId: string) => {
+    setOpenTeamId(teamId);
+    setActiveTab('teams');
   };
 
   // Filtered Open Challenges
@@ -233,6 +250,16 @@ export const UniversityDashboard: React.FC = () => {
                 Open State Challenges ({metrics.totalOpen})
               </button>
               <button
+                onClick={() => setActiveTab('teams')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'teams'
+                    ? 'bg-white text-[#1A3A6B] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Teams & Projects ({teams.length})
+              </button>
+              <button
                 onClick={() => setActiveTab('my_proposals')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   activeTab === 'my_proposals'
@@ -298,6 +325,14 @@ export const UniversityDashboard: React.FC = () => {
           Open Bids ({metrics.totalOpen})
         </button>
         <button
+          onClick={() => setActiveTab('teams')}
+          className={`flex-1 py-2 text-xs font-bold rounded-lg ${
+            activeTab === 'teams' ? 'bg-[#1A3A6B] text-white' : 'bg-slate-100 text-slate-700'
+          }`}
+        >
+          Teams ({teams.length})
+        </button>
+        <button
           onClick={() => setActiveTab('my_proposals')}
           className={`flex-1 py-2 text-xs font-bold rounded-lg ${
             activeTab === 'my_proposals' ? 'bg-[#1A3A6B] text-white' : 'bg-slate-100 text-slate-700'
@@ -328,36 +363,34 @@ export const UniversityDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs">
-                  <Filter size={14} className="text-slate-500" />
-                  <span className="font-semibold text-slate-600 hidden sm:inline">District:</span>
-                  <select
-                    value={selectedDistrict}
-                    onChange={(e) => setSelectedDistrict(e.target.value)}
-                    className="bg-transparent font-bold text-[#1A3A6B] outline-none cursor-pointer text-xs"
-                  >
-                    <option value="ALL">All Districts (24)</option>
-                    {JHARKHAND_DISTRICTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <CustomSelect
+                  variant="pill"
+                  prefix={
+                    <>
+                      <Filter size={13} className="text-slate-500 flex-shrink-0" />
+                      <span className="font-semibold text-slate-600 hidden sm:inline">District:</span>
+                    </>
+                  }
+                  value={selectedDistrict}
+                  onChange={setSelectedDistrict}
+                  options={[
+                    { value: 'ALL', label: 'All Districts (24)' },
+                    ...JHARKHAND_DISTRICTS.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
 
-                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs">
-                  <select
-                    value={selectedUrgency}
-                    onChange={(e) => setSelectedUrgency(e.target.value)}
-                    className="bg-transparent font-bold text-[#1A3A6B] outline-none cursor-pointer text-xs"
-                  >
-                    <option value="ALL">All Urgencies</option>
-                    <option value="critical">Critical</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                  </select>
-                </div>
+                <CustomSelect
+                  variant="pill"
+                  value={selectedUrgency}
+                  onChange={setSelectedUrgency}
+                  options={[
+                    { value: 'ALL', label: 'All Urgencies' },
+                    { value: 'critical', label: 'Critical' },
+                    { value: 'high', label: 'High' },
+                    { value: 'medium', label: 'Medium' },
+                  ]}
+                />
               </div>
             </div>
 
@@ -370,11 +403,11 @@ export const UniversityDashboard: React.FC = () => {
                 </p>
               </div>
             ) : filteredChallenges.length === 0 ? (
-              <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-2">
-                <FolderOpen size={40} className="text-slate-300 mx-auto" />
-                <h4 className="text-base font-bold text-slate-800">No Open Challenges Available Yet</h4>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  When the Government reviews citizen challenges and clicks "Publish Open Call to Universities", they will appear here immediately for open bidding.
+              <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center space-y-1.5">
+                <FolderOpen size={34} className="text-slate-300 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-800">No Open Challenges Yet</h4>
+                <p className="text-xs text-slate-500">
+                  Challenges published by the Government will appear here.
                 </p>
               </div>
             ) : (
@@ -385,12 +418,72 @@ export const UniversityDashboard: React.FC = () => {
                     challenge={ch}
                     onViewDetails={(c) => setSelectedEvidenceChallenge(c)}
                     onSubmitProposal={handleSubmitProposalClick}
+                    onOpenTeam={openTeam}
                   />
                 ))}
               </div>
             )}
           </div>
         )}
+
+        {/* TAB: TEAMS & PROJECTS */}
+        {activeTab === 'teams' &&
+          (openTeamId ? (
+            <TeamWorkspace teamId={openTeamId} onBack={() => setOpenTeamId(null)} onChanged={() => fetchData(true)} />
+          ) : teams.length === 0 ? (
+            <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-2">
+              <Users size={40} className="text-slate-300 mx-auto" />
+              <h4 className="text-base font-bold text-slate-800">No Teams Formed Yet</h4>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Accept an open challenge to form a faculty and student team. The team drafts the proposal here before it goes to the Government.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {pendingOffers.length > 0 && (
+                <div className="bg-[#FF6B00]/10 border border-[#FF6B00]/30 rounded-2xl px-4 py-3 text-xs text-slate-700">
+                  <strong className="text-[#1A3A6B]">{pendingOffers.length} industry support offer(s)</strong> are waiting for
+                  your decision. Open the project and go to Industry Support.
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {teams.map((team) => {
+                  const challenge = typeof team.challengeId === 'object' ? team.challengeId : null;
+                  const offerCount = pendingOffers.filter(
+                    (offer) => (typeof offer.proposalId === 'string' ? offer.proposalId : offer.proposalId._id) === team.proposalId
+                  ).length;
+                  return (
+                    <div key={team._id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono font-bold text-[#1A3A6B] bg-blue-50 px-2.5 py-0.5 rounded border border-blue-100">
+                          {challenge?.referenceId || 'CHALLENGE'}
+                        </span>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${TEAM_STATUS_META[team.status].className}`}>
+                          {TEAM_STATUS_META[team.status].label}
+                        </span>
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900">{team.name}</h4>
+                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{challenge?.title}</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                        <span className="text-xs text-slate-500">
+                          {team.members.length} members
+                          {offerCount > 0 ? ` - ${offerCount} offer(s) pending` : ''}
+                        </span>
+                        <button
+                          onClick={() => setOpenTeamId(team._id)}
+                          className="bg-[#1A3A6B] hover:bg-[#0F2A4F] text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+                        >
+                          Open Workspace
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
 
         {/* TAB 2: MY SUBMITTED PROPOSALS */}
         {activeTab === 'my_proposals' && (
@@ -455,6 +548,18 @@ export const UniversityDashboard: React.FC = () => {
         saving={savingProfile}
         canDismiss={Boolean(user?.institutionName)}
       />
+
+      {teamChallenge && (
+        <TeamFormationModal
+          challenge={teamChallenge}
+          onClose={() => setTeamChallenge(null)}
+          onCreated={(team) => {
+            setTeamChallenge(null);
+            fetchData(true);
+            openTeam(team._id);
+          }}
+        />
+      )}
 
       {/* Challenge Evidence / Detail Modal */}
       <UniversityEvidenceModal
