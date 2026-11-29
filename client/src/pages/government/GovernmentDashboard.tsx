@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+import CustomSelect from '../../components/common/CustomSelect';
 import {
   governmentService,
   type IGovernmentChallenge,
@@ -452,20 +453,18 @@ export const GovernmentDashboard: React.FC = () => {
           </div>
 
           {/* District Dropdown */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Filter className="w-4 h-4 text-slate-400 shrink-0" />
-            <select
+          <div className="w-full sm:w-auto">
+            <CustomSelect
+              variant="pill"
+              className="w-full sm:w-56"
+              prefix={<Filter className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
               value={selectedDistrict}
-              onChange={(e) => setSelectedDistrict(e.target.value)}
-              className="w-full sm:w-56 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-[#1A3A6B] focus:bg-white transition-all cursor-pointer"
-            >
-              <option value="ALL">All Districts (24)</option>
-              {JHARKHAND_DISTRICTS.map((dist) => (
-                <option key={dist} value={dist}>
-                  {dist}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedDistrict}
+              options={[
+                { value: 'ALL', label: 'All Districts (24)' },
+                ...JHARKHAND_DISTRICTS.map((dist) => ({ value: dist, label: dist })),
+              ]}
+            />
           </div>
         </div>
 
