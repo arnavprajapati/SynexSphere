@@ -18,6 +18,7 @@ const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'));
 const GovernmentDashboard = lazy(() => import('./pages/government/GovernmentDashboard'));
 const UniversityDashboard = lazy(() => import('./pages/university/UniversityDashboard'));
 const IndustryDashboard = lazy(() => import('./pages/industry/IndustryDashboard'));
+const TeamDashboard = lazy(() => import('./pages/team/TeamDashboard'));
 
 const App = () => {
   return (
@@ -65,6 +66,14 @@ const App = () => {
               element={
                 <ProtectedRoute allowedRoles={['industry']}>
                   <IndustryDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/team/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['faculty', 'student']}>
+                  <TeamDashboard />
                 </ProtectedRoute>
               }
             />

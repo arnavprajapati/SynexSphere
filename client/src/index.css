@@ -15,6 +15,15 @@
   --font-serif: 'DM Serif Display', serif;
 }
 
+/* Hide scrollbars globally while preserving scroll functionality */
+* {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+*::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Opera */
+}
+
 html {
   scroll-behavior: auto;
 }
