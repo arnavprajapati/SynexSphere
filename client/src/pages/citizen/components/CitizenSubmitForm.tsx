@@ -15,6 +15,7 @@ import {
   PROBLEM_CATEGORIES,
   URGENCY_LEVELS,
 } from '../../../data/jharkhandData';
+import CustomSelect from '../../../components/common/CustomSelect';
 
 interface CitizenSubmitFormProps {
   formData: CreateChallengePayload;
@@ -103,39 +104,35 @@ export const CitizenSubmitForm: React.FC<CitizenSubmitFormProps> = ({
             <label className="block text-xs font-bold text-gray-800 mb-1.5">
               Problem Domain <span className="text-red-500">*</span>
             </label>
-            <select
+            <CustomSelect
               value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
-            >
-              {PROBLEM_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.name}>
-                  {cat.name} — {cat.description}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setFormData({ ...formData, category: val })}
+              options={PROBLEM_CATEGORIES.map((cat) => ({
+                value: cat.name,
+                label: `${cat.name} — ${cat.description}`,
+              }))}
+              compact
+            />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-gray-800 mb-1.5">
               Urgency Level <span className="text-red-500">*</span>
             </label>
-            <select
+            <CustomSelect
               value={formData.urgency}
-              onChange={(e) =>
+              onChange={(val) =>
                 setFormData({
                   ...formData,
-                  urgency: e.target.value as 'critical' | 'high' | 'medium',
+                  urgency: val as 'critical' | 'high' | 'medium',
                 })
               }
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
-            >
-              {URGENCY_LEVELS.map((u) => (
-                <option key={u.value} value={u.value}>
-                  {u.label} Priority — {u.desc}
-                </option>
-              ))}
-            </select>
+              options={URGENCY_LEVELS.map((u) => ({
+                value: u.value,
+                label: `${u.label} Priority — ${u.desc}`,
+              }))}
+              compact
+            />
           </div>
         </div>
 
@@ -151,10 +148,9 @@ export const CitizenSubmitForm: React.FC<CitizenSubmitFormProps> = ({
               <label className="block text-[11px] font-semibold text-gray-700 mb-1">
                 District <span className="text-red-500">*</span>
               </label>
-              <select
+              <CustomSelect
                 value={formData.district}
-                onChange={(e) => {
-                  const newDistrict = e.target.value;
+                onChange={(newDistrict) => {
                   const blockMap = JHARKHAND_LOCATION_DATA[newDistrict] || {};
                   const blocks = Object.keys(blockMap);
                   const firstBlock = blocks[0] || '';
@@ -167,28 +163,22 @@ export const CitizenSubmitForm: React.FC<CitizenSubmitFormProps> = ({
                     village: firstVillage,
                   }));
                 }}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
-              >
-                {JHARKHAND_DISTRICTS.map((dist) => (
-                  <option key={dist} value={dist}>
-                    {dist}
-                  </option>
-                ))}
-              </select>
+                options={JHARKHAND_DISTRICTS}
+                compact
+              />
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-gray-700 mb-1">
                 Block / Tehsil <span className="text-red-500">*</span>
               </label>
-              <select
+              <CustomSelect
                 value={
                   formData.block && (JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block]
                     ? formData.block
                     : Object.keys(JHARKHAND_LOCATION_DATA[formData.district] || {})[0] || ''
                 }
-                onChange={(e) => {
-                  const newBlock = e.target.value;
+                onChange={(newBlock) => {
                   const villages = (JHARKHAND_LOCATION_DATA[formData.district] || {})[newBlock] || [];
                   const firstVillage = villages[0] || '';
                   setFormData((prev) => ({
@@ -197,42 +187,31 @@ export const CitizenSubmitForm: React.FC<CitizenSubmitFormProps> = ({
                     village: firstVillage,
                   }));
                 }}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
-              >
-                {Object.keys(JHARKHAND_LOCATION_DATA[formData.district] || {}).map((blk) => (
-                  <option key={blk} value={blk}>
-                    {blk}
-                  </option>
-                ))}
-              </select>
+                options={Object.keys(JHARKHAND_LOCATION_DATA[formData.district] || {})}
+                compact
+              />
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-gray-700 mb-1">
                 Village / Ward / PIN <span className="text-red-500">*</span>
               </label>
-              <select
+              <CustomSelect
                 value={
                   formData.village &&
                   ((JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || []).includes(formData.village)
                     ? formData.village
                     : ((JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || [])[0] || ''
                 }
-                onChange={(e) => {
-                  const newVillage = e.target.value;
+                onChange={(newVillage) => {
                   setFormData((prev) => ({
                     ...prev,
                     village: newVillage,
                   }));
                 }}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 focus:ring-2 focus:ring-[#1A3A6B] outline-none cursor-pointer"
-              >
-                {((JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || []).map((vil) => (
-                  <option key={vil} value={vil}>
-                    {vil}
-                  </option>
-                ))}
-              </select>
+                options={(JHARKHAND_LOCATION_DATA[formData.district] || {})[formData.block || ''] || []}
+                compact
+              />
             </div>
           </div>
         </div>

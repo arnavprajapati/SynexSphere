@@ -47,14 +47,14 @@ const CitizenDashboard: React.FC = () => {
 
   // Form State
   const initialForm: CreateChallengePayload = {
-    title: '',
+    title: 'Raat ke time residential areas mein visibility ki problem',
     category: PROBLEM_CATEGORIES[0].name,
-    description: '',
+    description: 'Hamare locality mein shaam hone ke baad roads par chalna kaafi difficult ho jaata hai. Public lighting ka system kai jagah kaam nahi kar raha, jiski wajah se pedestrians aur bike se travel karne wale logon ko raasta clearly dikhai nahi deta. Office se late aane wale residents ko bhi kaafi pareshani hoti hai aur crime ka khatra bhi badh gaya hai.',
     urgency: 'high',
-    district: JHARKHAND_DISTRICTS[0],
-    block: 'Kanke',
-    village: 'Sukurhutu (834006)',
-    pinCode: '',
+    district: JHARKHAND_DISTRICTS[2],
+    block: 'Golmuri-cum-Jugsalai',
+    village: 'Jugsalai Ward 12 (831006)',
+    pinCode: '831006',
   };
 
   const [formData, setFormData] = useState(initialForm);
